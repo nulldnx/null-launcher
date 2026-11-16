@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Core Brand & Palette -->
+    <color name="black_amoled">#000000</color>
+    <color name="white_pure">#FFFFFF</color>
+    <color name="ic_launcher_background">#000000</color>
+
+    <color name="dark_card">#121212</color>
+    <color name="dark_card_border">#242424</color>
+    <color name="dark_pill">#181818</color>
+    <color name="dark_pill_border">#2C2C2C</color>
+    <color name="dark_chip">#1F1F1F</color>
+    <color name="dark_text_primary">#F5F5F5</color>
+    <color name="dark_text_secondary">#8E8E93</color>
+
+    <color name="light_bg">#F7F8FA</color>
+    <color name="light_card">#FFFFFF</color>
+    <color name="light_card_border">#E2E4E8</color>
+    <color name="light_pill">#FFFFFF</color>
+    <color name="light_pill_border">#D0D3D9</color>
+    <color name="light_chip">#EEEEEE</color>
+    <color name="light_text_primary">#1C1C1E</color>
+    <color name="light_text_secondary">#6C6C70</color>
+
+    <!-- Click to chat & action brand colors -->
+    <color name="brand_whatsapp">#25D366</color>
+    <color name="brand_telegram">#229ED9</color>
+    <color name="brand_call">#34C759</color>
+    <color name="brand_sms">#FF9500</color>
+    <color name="brand_web">#0A84FF</color>
+</resources>

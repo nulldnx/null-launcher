@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.NullLauncher" parent="Theme.MaterialComponents.DayNight.NoActionBar">
+        <!-- Default Light Palette -->
+        <item name="android:windowBackground">@color/light_bg</item>
+        <item name="launcherBgColor">@color/light_bg</item>
+        <item name="launcherCardBg">@color/light_card</item>
+        <item name="launcherCardBorder">@color/light_card_border</item>
+        <item name="launcherTextPrimary">@color/light_text_primary</item>
+        <item name="launcherTextSecondary">@color/light_text_secondary</item>
+        <item name="launcherPillBg">@color/light_pill</item>
+        <item name="launcherPillBorder">@color/light_pill_border</item>
+        <item name="launcherChipBg">@color/light_chip</item>
+
+        <item name="android:statusBarColor">@color/light_bg</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+</resources>

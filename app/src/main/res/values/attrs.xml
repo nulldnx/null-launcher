@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <attr name="launcherBgColor" format="color" />
+    <attr name="launcherCardBg" format="color" />
+    <attr name="launcherCardBorder" format="color" />
+    <attr name="launcherTextPrimary" format="color" />
+    <attr name="launcherTextSecondary" format="color" />
+    <attr name="launcherPillBg" format="color" />
+    <attr name="launcherPillBorder" format="color" />
+    <attr name="launcherChipBg" format="color" />
+</resources>

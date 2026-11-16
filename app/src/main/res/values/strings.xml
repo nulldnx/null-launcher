@@ -1,0 +1,42 @@
+<resources>
+    <string name="app_name">Null</string>
+    <string name="search_hint">Type here...</string>
+
+    <!-- Actions -->
+    <string name="action_whatsapp">WhatsApp</string>
+    <string name="action_telegram">Telegram</string>
+    <string name="action_call">Llamar</string>
+    <string name="action_sms">SMS</string>
+
+    <!-- Click to chat & Direct numbers -->
+    <string name="click_to_chat_title">Click to Chat</string>
+    <string name="click_to_chat_desc">Iniciar conversación sin guardar contacto</string>
+
+    <!-- Hidden Apps / App Guardian -->
+    <string name="title_hidden_apps">Apps Ocultas</string>
+    <string name="chip_hidden_apps">🔒 Apps Ocultas</string>
+    <string name="hidden_apps_desc">Gestiona tus aplicaciones protegidas y ocultas</string>
+    <string name="btn_edit">Editar</string>
+    <string name="btn_save">Guardar</string>
+    <string name="btn_done">Listo</string>
+    <string name="btn_cancel">Cancelar</string>
+    <string name="no_hidden_apps">No tienes aplicaciones ocultas. Pulsa "Editar" para ocultar apps.</string>
+    <string name="search_apps_hint">Buscar app...</string>
+
+    <!-- Web Search & Calculator -->
+    <string name="search_web_prefix">Buscar en Google</string>
+    <string name="calc_prefix">Calculadora</string>
+
+    <!-- Settings -->
+    <string name="title_settings">Ajustes</string>
+    <string name="chip_settings">⚙️ Ajustes</string>
+    <string name="setting_theme_title">Tema</string>
+    <string name="setting_theme_desc">Cambia entre Negro Puro AMOLED y Claro</string>
+    <string name="setting_fullscreen_title">Pantalla Completa</string>
+    <string name="setting_fullscreen_desc">Ocultar barra de estado para inmersión total</string>
+    <string name="setting_default_launcher">Establecer como Launcher predeterminado</string>
+
+    <!-- Permissions -->
+    <string name="permission_contacts_rationale">Se requiere permiso de lectura de contactos para buscarlos por nombre y abrir chat de WhatsApp directo.</string>
+    <string name="permission_grant">Permitir</string>
+</resources>

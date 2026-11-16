@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.NullLauncher" parent="Theme.MaterialComponents.DayNight.NoActionBar">
+        <!-- Pure AMOLED Dark Palette -->
+        <item name="android:windowBackground">@color/black_amoled</item>
+        <item name="launcherBgColor">@color/black_amoled</item>
+        <item name="launcherCardBg">@color/dark_card</item>
+        <item name="launcherCardBorder">@color/dark_card_border</item>
+        <item name="launcherTextPrimary">@color/dark_text_primary</item>
+        <item name="launcherTextSecondary">@color/dark_text_secondary</item>
+        <item name="launcherPillBg">@color/dark_pill</item>
+        <item name="launcherPillBorder">@color/dark_pill_border</item>
+        <item name="launcherChipBg">@color/dark_chip</item>
+
+        <item name="android:statusBarColor">@color/black_amoled</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+</resources>
