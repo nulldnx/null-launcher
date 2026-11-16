@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Null</string>
+    <string name="app_name">Launcher</string>
     <string name="search_hint">Type here...</string>
 
     <!-- Actions -->

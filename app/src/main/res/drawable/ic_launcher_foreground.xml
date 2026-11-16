@@ -3,18 +3,8 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Left arrow pointing down -->
+    <!-- Clean Minimalist House Icon -->
     <path
-        android:pathData="M41,33 L41,71 M41,71 L31,61 M41,71 L51,61"
-        android:strokeWidth="7"
-        android:strokeColor="#FFFFFF"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round" />
-    <!-- Right arrow pointing up -->
-    <path
-        android:pathData="M67,75 L67,37 M67,37 L57,47 M67,37 L77,47"
-        android:strokeWidth="7"
-        android:strokeColor="#FFFFFF"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round" />
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,26 L22,53.5 L27.2,58 L54,35 L80.8,58 L86,53.5 Z M33,54 L33,80 C33,82.2 34.8,84 37,84 L49,84 L49,66 C49,64.9 49.9,64 51,64 L57,64 C58.1,64 59,64.9 59,66 L59,84 L71,84 C73.2,84 75,82.2 75,80 L75,54 L54,36.5 Z" />
 </vector>

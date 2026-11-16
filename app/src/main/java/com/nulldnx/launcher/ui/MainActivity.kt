@@ -15,6 +15,8 @@ import android.os.Bundle
 import android.provider.Settings
 import android.text.Editable
 import android.text.TextWatcher
+import android.view.GestureDetector
+import android.view.MotionEvent
 import android.view.View
 import android.view.WindowInsets
 import android.view.WindowInsetsController
@@ -171,10 +173,62 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setupListeners() {
-        // Dismiss keyboard / results on tapping blank home
-        binding.viewDismiss.setOnClickListener {
-            hideKeyboard()
-            binding.etSearch.clearFocus()
+        val density = resources.displayMetrics.density
+        val swipeThreshold = (35 * density).toInt()
+        val swipeVelocityThreshold = (35 * density).toInt()
+
+        val gestureDetector = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
+            override fun onDown(e: MotionEvent): Boolean = true
+
+            override fun onFling(
+                e1: MotionEvent?,
+                e2: MotionEvent,
+                velocityX: Float,
+                velocityY: Float
+            ): Boolean {
+                if (e1 == null) return false
+                val diffY = e2.y - e1.y
+                val diffX = e2.x - e1.x
+
+                // Swipe up: finger moves upwards (diffY is negative)
+                if (diffY < -swipeThreshold && Math.abs(diffY) > Math.abs(diffX) && Math.abs(velocityY) > swipeVelocityThreshold) {
+                    openKeyboardAndFocusSearch()
+                    return true
+                }
+                return false
+            }
+
+            override fun onScroll(
+                e1: MotionEvent?,
+                e2: MotionEvent,
+                distanceX: Float,
+                distanceY: Float
+            ): Boolean {
+                if (e1 != null) {
+                    val diffY = e2.y - e1.y
+                    val diffX = e2.x - e1.x
+                    if (diffY < -swipeThreshold && Math.abs(diffY) > Math.abs(diffX) * 1.2) {
+                        openKeyboardAndFocusSearch()
+                        return true
+                    }
+                }
+                return false
+            }
+
+            override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
+                hideKeyboard()
+                binding.etSearch.clearFocus()
+                return true
+            }
+        })
+
+        binding.viewDismiss.setOnTouchListener { v, event ->
+            if (gestureDetector.onTouchEvent(event)) {
+                true
+            } else {
+                v.performClick()
+                false
+            }
         }
 
         binding.btnClear.setOnClickListener {
@@ -389,6 +443,14 @@ class MainActivity : AppCompatActivity() {
         val clip = ClipData.newPlainText(label, text)
         clipboard.setPrimaryClip(clip)
         Toast.makeText(this, "Copiado: $text", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun openKeyboardAndFocusSearch() {
+        binding.etSearch.requestFocus()
+        binding.etSearch.post {
+            val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+            imm?.showSoftInput(binding.etSearch, InputMethodManager.SHOW_IMPLICIT)
+        }
     }
 
     private fun clearSearch() {
