@@ -1,39 +1,31 @@
 package com.nulldnx.launcher.ui
 
 import android.Manifest
-import android.app.role.RoleManager
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
-import android.content.pm.PackageManager
-import android.graphics.Color
 import android.net.Uri
-import android.os.Build
 import android.os.Bundle
-import android.provider.Settings
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.GestureDetector
 import android.view.MotionEvent
 import android.view.View
-import android.view.WindowInsets
-import android.view.WindowInsetsController
 import android.view.inputmethod.InputMethodManager
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
-import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.nulldnx.launcher.R
 import com.nulldnx.launcher.data.AppRepository
 import com.nulldnx.launcher.data.ContactRepository
 import com.nulldnx.launcher.databinding.ActivityMainBinding
 import com.nulldnx.launcher.databinding.DialogContactActionsBinding
-import com.nulldnx.launcher.databinding.DialogSettingsBinding
+import com.nulldnx.launcher.databinding.DialogThemePickerBinding
 import com.nulldnx.launcher.model.AppInfo
 import com.nulldnx.launcher.model.ContactInfo
 import com.nulldnx.launcher.model.SearchResult
@@ -54,13 +46,11 @@ class MainActivity : AppCompatActivity() {
     companion object {
         private const val PREFS_NAME = "null_launcher_prefs"
         private const val KEY_THEME = "pref_theme"
-        private const val KEY_FULLSCREEN = "pref_fullscreen"
     }
 
     private val requestContactsLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { isGranted ->
             if (isGranted) {
-                // Refresh current search if any
                 val query = binding.etSearch.text.toString()
                 if (query.isNotBlank()) {
                     performSearch(query)
@@ -71,7 +61,7 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
-        // Apply saved theme & fullscreen
+        // Apply saved theme (Default Dark AMOLED)
         applySavedTheme()
 
         super.onCreate(savedInstanceState)
@@ -81,7 +71,6 @@ class MainActivity : AppCompatActivity() {
         appRepository = AppRepository(this)
         contactRepository = ContactRepository(this)
 
-        applyFullscreen(prefs.getBoolean(KEY_FULLSCREEN, false))
         setupRecyclerView()
         setupListeners()
         loadApps()
@@ -89,7 +78,6 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        // Refresh visible apps in case any were hidden/unhidden or installed
         loadApps()
         val query = binding.etSearch.text.toString()
         if (query.isNotBlank()) {
@@ -102,30 +90,6 @@ class MainActivity : AppCompatActivity() {
         AppCompatDelegate.setDefaultNightMode(
             if (isDark) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO
         )
-    }
-
-    private fun applyFullscreen(enable: Boolean) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            val controller = window.insetsController
-            if (controller != null) {
-                if (enable) {
-                    controller.hide(WindowInsets.Type.statusBars())
-                    controller.systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-                } else {
-                    controller.show(WindowInsets.Type.statusBars())
-                }
-            }
-        } else {
-            @Suppress("DEPRECATION")
-            if (enable) {
-                window.decorView.systemUiVisibility = (
-                    View.SYSTEM_UI_FLAG_FULLSCREEN or
-                    View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
-                )
-            } else {
-                window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_VISIBLE
-            }
-        }
     }
 
     private fun setupRecyclerView() {
@@ -158,9 +122,14 @@ class MainActivity : AppCompatActivity() {
                 openWebSearch(query)
             },
             onChipClicked = { chipId ->
-                if (chipId == "hidden_apps") {
-                    startActivity(Intent(this, HiddenAppsActivity::class.java))
-                    clearSearch()
+                when (chipId) {
+                    "hidden_apps" -> {
+                        startActivity(Intent(this, HiddenAppsActivity::class.java))
+                        clearSearch()
+                    }
+                    "theme_settings" -> {
+                        showThemePickerDialog()
+                    }
                 }
             }
         )
@@ -190,7 +159,7 @@ class MainActivity : AppCompatActivity() {
                 val diffY = e2.y - e1.y
                 val diffX = e2.x - e1.x
 
-                // Swipe up: finger moves upwards (diffY is negative)
+                // Swipe up in middle of screen: finger moves upwards (diffY is negative)
                 if (diffY < -swipeThreshold && Math.abs(diffY) > Math.abs(diffX) && Math.abs(velocityY) > swipeVelocityThreshold) {
                     openKeyboardAndFocusSearch()
                     return true
@@ -235,10 +204,6 @@ class MainActivity : AppCompatActivity() {
             clearSearch()
         }
 
-        binding.btnSettings.setOnClickListener {
-            showSettingsDialog()
-        }
-
         binding.etSearch.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
@@ -263,6 +228,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun performSearch(query: String) {
         val trimmed = query.trim()
+        val lower = trimmed.lowercase(Locale.ROOT)
         val results = mutableListOf<SearchResult>()
 
         // 1. Direct Phone Number Detection (Click to Chat)
@@ -286,19 +252,16 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        // 3. Hidden Apps Chip (triggers on "hid", "hidden", "ocultas", "oculta")
-        val lower = trimmed.lowercase(Locale.ROOT)
-        if (lower.startsWith("hid") || lower.startsWith("ocul")) {
-            results.add(
-                SearchResult.ChipActionItem(
-                    id = "hidden_apps",
-                    label = getString(R.string.chip_hidden_apps),
-                    iconRes = R.drawable.ic_lock
-                )
-            )
+        // 3. Apps (Primero se listan las apps que coinciden)
+        val matchingApps = allVisibleApps.filter {
+            it.label.contains(trimmed, ignoreCase = true)
+        }.take(5)
+
+        for (app in matchingApps) {
+            results.add(SearchResult.AppItem(app))
         }
 
-        // 4. Contact Search (if permission granted or ask)
+        // 4. Contact Search (Luego se listan los contactos si aparecen)
         if (trimmed.length >= 2 && !trimmed.all { it.isDigit() }) {
             if (contactRepository.hasPermission()) {
                 val contacts = contactRepository.searchContacts(trimmed, limit = 5)
@@ -311,17 +274,32 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        // 5. App Search (Matching installed visible apps)
-        val matchingApps = allVisibleApps.filter {
-            it.label.contains(trimmed, ignoreCase = true)
-        }.take(5)
+        // 5. Lupa de búsqueda en el navegador (al final)
+        results.add(SearchResult.WebSearchItem(trimmed))
 
-        for (app in matchingApps) {
-            results.add(SearchResult.AppItem(app))
+        // 6. Botones de acción especial (Temas o Apps Ocultas: después de la lupa del navegador)
+        val isHiddenChip = lower.startsWith("hid") || lower.startsWith("ocul")
+        val isThemeChip = lower.startsWith("tema") || lower.startsWith("theme")
+
+        if (isHiddenChip) {
+            results.add(
+                SearchResult.ChipActionItem(
+                    id = "hidden_apps",
+                    label = getString(R.string.chip_hidden_apps),
+                    iconRes = R.drawable.ic_lock
+                )
+            )
         }
 
-        // 6. Web Search Fallback
-        results.add(SearchResult.WebSearchItem(trimmed))
+        if (isThemeChip) {
+            results.add(
+                SearchResult.ChipActionItem(
+                    id = "theme_settings",
+                    label = getString(R.string.chip_theme),
+                    iconRes = R.drawable.ic_theme
+                )
+            )
+        }
 
         searchAdapter.submitList(results)
     }
@@ -363,8 +341,8 @@ class MainActivity : AppCompatActivity() {
         dialog.show()
     }
 
-    private fun showSettingsDialog() {
-        val dialogBinding = DialogSettingsBinding.inflate(layoutInflater)
+    private fun showThemePickerDialog() {
+        val dialogBinding = DialogThemePickerBinding.inflate(layoutInflater)
         val dialog = AlertDialog.Builder(this)
             .setView(dialogBinding.root)
             .create()
@@ -372,60 +350,24 @@ class MainActivity : AppCompatActivity() {
         dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
 
         val isDark = prefs.getBoolean(KEY_THEME, true)
-        val isFullscreen = prefs.getBoolean(KEY_FULLSCREEN, false)
+        dialogBinding.ivCheckDark.visibility = if (isDark) View.VISIBLE else View.GONE
+        dialogBinding.ivCheckLight.visibility = if (!isDark) View.VISIBLE else View.GONE
 
-        dialogBinding.switchDarkMode.isChecked = isDark
-        dialogBinding.switchFullScreen.isChecked = isFullscreen
-
-        dialogBinding.switchDarkMode.setOnCheckedChangeListener { _, isChecked ->
-            prefs.edit().putBoolean(KEY_THEME, isChecked).apply()
-            AppCompatDelegate.setDefaultNightMode(
-                if (isChecked) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO
-            )
+        dialogBinding.btnThemeDark.setOnClickListener {
+            prefs.edit().putBoolean(KEY_THEME, true).apply()
+            AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_YES)
             dialog.dismiss()
+            clearSearch()
         }
 
-        dialogBinding.switchFullScreen.setOnCheckedChangeListener { _, isChecked ->
-            prefs.edit().putBoolean(KEY_FULLSCREEN, isChecked).apply()
-            applyFullscreen(isChecked)
-        }
-
-        dialogBinding.btnOpenHiddenApps.setOnClickListener {
+        dialogBinding.btnThemeLight.setOnClickListener {
+            prefs.edit().putBoolean(KEY_THEME, false).apply()
+            AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_NO)
             dialog.dismiss()
-            startActivity(Intent(this, HiddenAppsActivity::class.java))
-        }
-
-        dialogBinding.btnSetDefaultLauncher.setOnClickListener {
-            dialog.dismiss()
-            requestDefaultLauncher()
+            clearSearch()
         }
 
         dialog.show()
-    }
-
-    private fun requestDefaultLauncher() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            val roleManager = getSystemService(RoleManager::class.java)
-            if (roleManager != null && roleManager.isRoleAvailable(RoleManager.ROLE_HOME)) {
-                if (!roleManager.isRoleHeld(RoleManager.ROLE_HOME)) {
-                    val intent = roleManager.createRequestRoleIntent(RoleManager.ROLE_HOME)
-                    startActivity(intent)
-                    return
-                }
-            }
-        }
-
-        try {
-            val intent = Intent(Settings.ACTION_HOME_SETTINGS)
-            startActivity(intent)
-        } catch (_: Exception) {
-            try {
-                val intent = Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)
-                startActivity(intent)
-            } catch (e: Exception) {
-                Toast.makeText(this, "Abre Ajustes > Aplicaciones predeterminadas > Launcher", Toast.LENGTH_LONG).show()
-            }
-        }
     }
 
     private fun openWebSearch(query: String) {
