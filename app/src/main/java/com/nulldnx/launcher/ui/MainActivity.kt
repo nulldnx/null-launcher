@@ -10,7 +10,6 @@ import android.net.Uri
 import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
-import android.view.GestureDetector
 import android.view.MotionEvent
 import android.view.View
 import android.view.inputmethod.InputMethodManager
@@ -20,7 +19,6 @@ import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.recyclerview.widget.LinearLayoutManager
-import androidx.recyclerview.widget.RecyclerView
 import com.nulldnx.launcher.R
 import com.nulldnx.launcher.data.AppRepository
 import com.nulldnx.launcher.data.ContactRepository
@@ -33,6 +31,7 @@ import com.nulldnx.launcher.model.SearchResult
 import com.nulldnx.launcher.util.ClickToChatHelper
 import com.nulldnx.launcher.util.MathEvaluator
 import java.util.Locale
+import kotlin.math.abs
 
 class MainActivity : AppCompatActivity() {
 
@@ -41,9 +40,14 @@ class MainActivity : AppCompatActivity() {
     private lateinit var contactRepository: ContactRepository
     private lateinit var prefs: SharedPreferences
     private lateinit var searchAdapter: SearchAdapter
-    private lateinit var gestureDetector: GestureDetector
 
     private var allVisibleApps: List<AppInfo> = emptyList()
+
+    // Touch gesture tracking for global swipe UP / DOWN
+    private var touchDownX = 0f
+    private var touchDownY = 0f
+    private var isSwipeHandled = false
+    private var swipeThreshold = 0f
 
     companion object {
         private const val PREFS_NAME = "null_launcher_prefs"
@@ -70,6 +74,8 @@ class MainActivity : AppCompatActivity() {
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
+        swipeThreshold = 40f * resources.displayMetrics.density
+
         appRepository = AppRepository(this)
         contactRepository = ContactRepository(this)
 
@@ -87,9 +93,48 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    /**
+     * Global gesture handling:
+     * - De abajo para arriba (Swipe UP): Abre el teclado y enfoca el buscador.
+     * - De arriba para abajo (Swipe DOWN): Oculta el teclado y quita el foco.
+     */
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
-        if (::gestureDetector.isInitialized) {
-            gestureDetector.onTouchEvent(ev)
+        when (ev.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                touchDownX = ev.rawX
+                touchDownY = ev.rawY
+                isSwipeHandled = false
+            }
+            MotionEvent.ACTION_MOVE -> {
+                if (!isSwipeHandled) {
+                    val deltaX = ev.rawX - touchDownX
+                    val deltaY = ev.rawY - touchDownY
+                    val absX = abs(deltaX)
+                    val absY = abs(deltaY)
+
+                    // Vertical gesture threshold
+                    if (absY > swipeThreshold && absY > absX * 1.3f) {
+                        if (deltaY < 0) {
+                            // De abajo hacia arriba (Swipe UP) -> Mostrar teclado
+                            openKeyboardAndFocusSearch()
+                            isSwipeHandled = true
+                            return true
+                        } else {
+                            // De arriba hacia abajo (Swipe DOWN) -> Ocultar teclado
+                            hideKeyboard()
+                            binding.etSearch.clearFocus()
+                            isSwipeHandled = true
+                            return true
+                        }
+                    }
+                }
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                if (isSwipeHandled) {
+                    // Consume the up event so it does not trigger an accidental tap
+                    return true
+                }
+            }
         }
         return super.dispatchTouchEvent(ev)
     }
@@ -148,85 +193,9 @@ class MainActivity : AppCompatActivity() {
         }
         binding.rvSearchResults.layoutManager = layoutManager
         binding.rvSearchResults.adapter = searchAdapter
-
-        // Swipe down on results list dismisses keyboard
-        binding.rvSearchResults.addOnScrollListener(object : RecyclerView.OnScrollListener() {
-            override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
-                if (dy < -15) {
-                    hideKeyboard()
-                }
-            }
-        })
     }
 
     private fun setupListeners() {
-        val density = resources.displayMetrics.density
-        val swipeThreshold = (30 * density).toInt()
-        val swipeVelocityThreshold = (25 * density).toInt()
-
-        gestureDetector = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
-            override fun onDown(e: MotionEvent): Boolean = true
-
-            override fun onFling(
-                e1: MotionEvent?,
-                e2: MotionEvent,
-                velocityX: Float,
-                velocityY: Float
-            ): Boolean {
-                if (e1 == null) return false
-                val diffY = e2.y - e1.y
-                val diffX = e2.x - e1.x
-
-                // Swipe UP (finger moves upwards) -> Open keyboard & focus search
-                if (diffY < -swipeThreshold && Math.abs(diffY) > Math.abs(diffX) && Math.abs(velocityY) > swipeVelocityThreshold) {
-                    openKeyboardAndFocusSearch()
-                    return true
-                }
-
-                // Swipe DOWN (finger moves downwards) -> Hide keyboard & clear search focus
-                if (diffY > swipeThreshold && Math.abs(diffY) > Math.abs(diffX) && Math.abs(velocityY) > swipeVelocityThreshold) {
-                    hideKeyboard()
-                    binding.etSearch.clearFocus()
-                    return true
-                }
-                return false
-            }
-
-            override fun onScroll(
-                e1: MotionEvent?,
-                e2: MotionEvent,
-                distanceX: Float,
-                distanceY: Float
-            ): Boolean {
-                if (e1 != null) {
-                    val diffY = e2.y - e1.y
-                    val diffX = e2.x - e1.x
-                    // Swipe UP
-                    if (diffY < -swipeThreshold && Math.abs(diffY) > Math.abs(diffX) * 1.5) {
-                        openKeyboardAndFocusSearch()
-                        return true
-                    }
-                    // Swipe DOWN
-                    if (diffY > swipeThreshold && Math.abs(diffY) > Math.abs(diffX) * 1.5) {
-                        hideKeyboard()
-                        binding.etSearch.clearFocus()
-                        return true
-                    }
-                }
-                return false
-            }
-
-            override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
-                if (binding.etSearch.hasFocus()) {
-                    hideKeyboard()
-                    binding.etSearch.clearFocus()
-                } else {
-                    openKeyboardAndFocusSearch()
-                }
-                return true
-            }
-        })
-
         binding.viewDismiss.setOnClickListener {
             if (binding.etSearch.hasFocus()) {
                 hideKeyboard()
