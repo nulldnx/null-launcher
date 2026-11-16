@@ -154,7 +154,9 @@ object ClickToChatHelper {
 
     fun openDialer(context: Context, phoneNumber: String) {
         val uri = Uri.parse("tel:${Uri.encode(phoneNumber)}")
-        val intent = Intent(Intent.ACTION_DIAL, uri)
+        val intent = Intent(Intent.ACTION_DIAL, uri).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
         try {
             context.startActivity(intent)
         } catch (e: Exception) {
@@ -164,7 +166,9 @@ object ClickToChatHelper {
 
     fun openSms(context: Context, phoneNumber: String) {
         val uri = Uri.parse("smsto:${Uri.encode(phoneNumber)}")
-        val intent = Intent(Intent.ACTION_SENDTO, uri)
+        val intent = Intent(Intent.ACTION_SENDTO, uri).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
         try {
             context.startActivity(intent)
         } catch (e: Exception) {

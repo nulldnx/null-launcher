@@ -13,6 +13,9 @@ class AppRepository(private val context: Context) {
     private val prefs: SharedPreferences =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
+    @Volatile
+    private var cachedVisibleApps: List<AppInfo>? = null
+
     companion object {
         private const val PREFS_NAME = "null_launcher_prefs"
         private const val KEY_HIDDEN_PACKAGES = "hidden_packages"
@@ -24,6 +27,7 @@ class AppRepository(private val context: Context) {
 
     fun setHiddenPackages(packages: Set<String>) {
         prefs.edit().putStringSet(KEY_HIDDEN_PACKAGES, packages).apply()
+        invalidateCache()
     }
 
     fun isAppHidden(packageName: String): Boolean {
@@ -91,8 +95,15 @@ class AppRepository(private val context: Context) {
         return apps
     }
 
-    fun getVisibleApps(): List<AppInfo> {
-        return loadAllApps().filter { !it.isHidden }
+    fun getVisibleApps(forceRefresh: Boolean = false): List<AppInfo> {
+        if (forceRefresh || cachedVisibleApps == null) {
+            cachedVisibleApps = loadAllApps().filter { !it.isHidden }
+        }
+        return cachedVisibleApps ?: emptyList()
+    }
+
+    fun invalidateCache() {
+        cachedVisibleApps = null
     }
 
     fun getHiddenApps(): List<AppInfo> {

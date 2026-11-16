@@ -11,6 +11,9 @@ import java.util.Locale
 
 class ContactRepository(private val context: Context) {
 
+    @Volatile
+    private var cachedContacts: List<ContactInfo>? = null
+
     fun hasPermission(): Boolean {
         return ContextCompat.checkSelfPermission(
             context,
@@ -18,11 +21,12 @@ class ContactRepository(private val context: Context) {
         ) == PackageManager.PERMISSION_GRANTED
     }
 
-    fun searchContacts(query: String, limit: Int = 8): List<ContactInfo> {
-        if (!hasPermission()) return emptyList()
-        val trimmed = query.trim()
-        if (trimmed.isEmpty()) return emptyList()
+    fun invalidateCache() {
+        cachedContacts = null
+    }
 
+    private fun loadAllContacts(): List<ContactInfo> {
+        if (!hasPermission()) return emptyList()
         val results = mutableListOf<ContactInfo>()
         val seenKeys = mutableSetOf<String>()
 
@@ -32,17 +36,14 @@ class ContactRepository(private val context: Context) {
             ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME_PRIMARY,
             ContactsContract.CommonDataKinds.Phone.NUMBER
         )
-
-        val selection = "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME_PRIMARY} LIKE ? OR ${ContactsContract.CommonDataKinds.Phone.NUMBER} LIKE ?"
-        val selectionArgs = arrayOf("%$trimmed%", "%$trimmed%")
         val sortOrder = "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME_PRIMARY} ASC"
 
         try {
             val cursor = context.contentResolver.query(
                 uri,
                 projection,
-                selection,
-                selectionArgs,
+                null,
+                null,
                 sortOrder
             )
 
@@ -51,23 +52,18 @@ class ContactRepository(private val context: Context) {
                 val nameIdx = it.getColumnIndex(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME_PRIMARY)
                 val numIdx = it.getColumnIndex(ContactsContract.CommonDataKinds.Phone.NUMBER)
 
-                while (it.moveToNext() && results.size < limit) {
+                while (it.moveToNext()) {
                     val id = if (idIdx >= 0) it.getLong(idIdx) else 0L
                     val name = if (nameIdx >= 0) it.getString(nameIdx) ?: "" else ""
                     val number = if (numIdx >= 0) it.getString(numIdx) ?: "" else ""
 
                     if (name.isNotBlank() && number.isNotBlank()) {
-                        // Extract only digits to normalize regardless of spaces, dashes, (+58, 0414, 414, etc.)
                         val digits = number.filter { ch -> ch.isDigit() }
-                        // The core subscriber number is typically the last 8 digits
                         val coreDigits = if (digits.length >= 8) digits.takeLast(8) else digits
                         val normName = name.trim().lowercase(Locale.ROOT)
-
-                        // Deduplication key: Normalized Name + Core phone digits
                         val key = "$normName|$coreDigits"
 
                         if (seenKeys.add(key)) {
-                            // Format number consistently and beautifully using ClickToChatHelper
                             val parsed = ClickToChatHelper.parsePhoneNumber(number)
                             results.add(
                                 ContactInfo(
@@ -85,5 +81,30 @@ class ContactRepository(private val context: Context) {
         }
 
         return results
+    }
+
+    fun searchContacts(query: String, limit: Int = 8): List<ContactInfo> {
+        if (!hasPermission()) return emptyList()
+        val trimmed = query.trim()
+        if (trimmed.isEmpty()) return emptyList()
+
+        if (cachedContacts == null) {
+            cachedContacts = loadAllContacts()
+        }
+
+        val all = cachedContacts ?: emptyList()
+        val lowerQuery = trimmed.lowercase(Locale.ROOT)
+        val queryDigits = trimmed.filter { it.isDigit() }
+
+        val matches = mutableListOf<ContactInfo>()
+        for (contact in all) {
+            val nameMatch = contact.name.lowercase(Locale.ROOT).contains(lowerQuery)
+            val phoneMatch = queryDigits.isNotEmpty() && contact.phoneNumber.filter { it.isDigit() }.contains(queryDigits)
+            if (nameMatch || phoneMatch) {
+                matches.add(contact)
+                if (matches.size >= limit) break
+            }
+        }
+        return matches
     }
 }

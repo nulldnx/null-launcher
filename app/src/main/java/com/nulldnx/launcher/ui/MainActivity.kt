@@ -1,10 +1,12 @@
 package com.nulldnx.launcher.ui
 
 import android.Manifest
+import android.content.BroadcastReceiver
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.SharedPreferences
 import android.net.Uri
 import android.os.Bundle
@@ -18,6 +20,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.nulldnx.launcher.R
 import com.nulldnx.launcher.data.AppRepository
@@ -30,6 +33,9 @@ import com.nulldnx.launcher.model.ContactInfo
 import com.nulldnx.launcher.model.SearchResult
 import com.nulldnx.launcher.util.ClickToChatHelper
 import com.nulldnx.launcher.util.MathEvaluator
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.Locale
 import kotlin.math.abs
 
@@ -54,9 +60,17 @@ class MainActivity : AppCompatActivity() {
         private const val KEY_THEME = "pref_theme"
     }
 
+    private val packageReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            appRepository.invalidateCache()
+            loadApps(forceRefresh = true)
+        }
+    }
+
     private val requestContactsLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { isGranted ->
             if (isGranted) {
+                contactRepository.invalidateCache()
                 val query = binding.etSearch.text.toString()
                 if (query.isNotBlank()) {
                     performSearch(query)
@@ -82,6 +96,14 @@ class MainActivity : AppCompatActivity() {
         setupRecyclerView()
         setupListeners()
         loadApps()
+
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_PACKAGE_ADDED)
+            addAction(Intent.ACTION_PACKAGE_REMOVED)
+            addAction(Intent.ACTION_PACKAGE_CHANGED)
+            addDataScheme("package")
+        }
+        registerReceiver(packageReceiver, filter)
     }
 
     override fun onResume() {
@@ -212,6 +234,9 @@ class MainActivity : AppCompatActivity() {
         }
         binding.rvSearchResults.layoutManager = layoutManager
         binding.rvSearchResults.adapter = searchAdapter
+        binding.rvSearchResults.setHasFixedSize(true)
+        binding.rvSearchResults.itemAnimator = null
+        binding.rvSearchResults.setItemViewCacheSize(10)
     }
 
     private fun setupListeners() {
@@ -246,8 +271,20 @@ class MainActivity : AppCompatActivity() {
         })
     }
 
-    private fun loadApps() {
-        allVisibleApps = appRepository.getVisibleApps()
+    private fun loadApps(forceRefresh: Boolean = false) {
+        lifecycleScope.launch(Dispatchers.IO) {
+            val apps = appRepository.getVisibleApps(forceRefresh)
+            if (contactRepository.hasPermission()) {
+                contactRepository.searchContacts("", limit = 1)
+            }
+            withContext(Dispatchers.Main) {
+                allVisibleApps = apps
+                val query = binding.etSearch.text.toString()
+                if (query.isNotBlank()) {
+                    performSearch(query)
+                }
+            }
+        }
     }
 
     /**
@@ -455,5 +492,12 @@ class MainActivity : AppCompatActivity() {
         } else {
             // Stay on home
         }
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        try {
+            unregisterReceiver(packageReceiver)
+        } catch (_: Exception) {}
     }
 }
