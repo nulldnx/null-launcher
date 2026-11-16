@@ -22,6 +22,20 @@
     <color name="light_text_primary">#1C1C1E</color>
     <color name="light_text_secondary">#6C6C70</color>
 
+    <!-- Hacker / Terminal & Arch Linux Palette -->
+    <color name="arch_cyan">#1793D1</color>
+    <color name="arch_cyan_light">#0D73A6</color>
+    <color name="hacker_green">#A9B665</color>
+    <color name="hacker_green_dark">#2E7D32</color>
+    <color name="hacker_yellow">#D8A657</color>
+    <color name="hacker_orange">#E78A4E</color>
+    <color name="hacker_red">#EA6962</color>
+    <color name="hacker_gray">#928374</color>
+    <color name="hacker_terminal_dark">#121415</color>
+    <color name="hacker_terminal_dark_border">#282C2E</color>
+    <color name="hacker_terminal_light">#FFFFFF</color>
+    <color name="hacker_terminal_light_border">#E0E3E8</color>
+
     <!-- Click to chat & action brand colors -->
     <color name="brand_whatsapp">#25D366</color>
     <color name="brand_telegram">#229ED9</color>

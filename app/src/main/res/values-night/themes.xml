@@ -12,6 +12,13 @@
         <item name="launcherPillBorder">@color/dark_pill_border</item>
         <item name="launcherChipBg">@color/dark_chip</item>
 
+        <!-- Hacker Terminal Palette (Dark AMOLED / Gruvbox) -->
+        <item name="launcherTerminalBg">@color/hacker_terminal_dark</item>
+        <item name="launcherTerminalBorder">@color/hacker_terminal_dark_border</item>
+        <item name="launcherPromptUser">@color/hacker_green</item>
+        <item name="launcherPromptPath">@color/arch_cyan</item>
+        <item name="launcherAccent">@color/arch_cyan</item>
+
         <item name="android:statusBarColor">@color/black_amoled</item>
         <item name="android:windowLightStatusBar">false</item>
     </style>

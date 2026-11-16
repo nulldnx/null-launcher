@@ -6,6 +6,8 @@ import android.content.pm.PackageManager
 import android.provider.ContactsContract
 import androidx.core.content.ContextCompat
 import com.nulldnx.launcher.model.ContactInfo
+import com.nulldnx.launcher.util.ClickToChatHelper
+import java.util.Locale
 
 class ContactRepository(private val context: Context) {
 
@@ -55,9 +57,25 @@ class ContactRepository(private val context: Context) {
                     val number = if (numIdx >= 0) it.getString(numIdx) ?: "" else ""
 
                     if (name.isNotBlank() && number.isNotBlank()) {
-                        val key = "$name|$number"
+                        // Extract only digits to normalize regardless of spaces, dashes, (+58, 0414, 414, etc.)
+                        val digits = number.filter { ch -> ch.isDigit() }
+                        // The core subscriber number is typically the last 8 digits
+                        val coreDigits = if (digits.length >= 8) digits.takeLast(8) else digits
+                        val normName = name.trim().lowercase(Locale.ROOT)
+
+                        // Deduplication key: Normalized Name + Core phone digits
+                        val key = "$normName|$coreDigits"
+
                         if (seenKeys.add(key)) {
-                            results.add(ContactInfo(id = id, name = name, phoneNumber = number))
+                            // Format number consistently and beautifully using ClickToChatHelper
+                            val parsed = ClickToChatHelper.parsePhoneNumber(number)
+                            results.add(
+                                ContactInfo(
+                                    id = id,
+                                    name = name.trim(),
+                                    phoneNumber = parsed.formattedDisplay
+                                )
+                            )
                         }
                     }
                 }

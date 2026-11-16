@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
 import android.net.Uri
+import android.os.BatteryManager
 import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
@@ -20,6 +21,7 @@ import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
 import com.nulldnx.launcher.R
 import com.nulldnx.launcher.data.AppRepository
 import com.nulldnx.launcher.data.ContactRepository
@@ -40,6 +42,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var contactRepository: ContactRepository
     private lateinit var prefs: SharedPreferences
     private lateinit var searchAdapter: SearchAdapter
+    private lateinit var gestureDetector: GestureDetector
 
     private var allVisibleApps: List<AppInfo> = emptyList()
 
@@ -74,15 +77,24 @@ class MainActivity : AppCompatActivity() {
         setupRecyclerView()
         setupListeners()
         loadApps()
+        updatePlaceholderStats()
     }
 
     override fun onResume() {
         super.onResume()
         loadApps()
+        updatePlaceholderStats()
         val query = binding.etSearch.text.toString()
         if (query.isNotBlank()) {
             performSearch(query)
         }
+    }
+
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        if (::gestureDetector.isInitialized) {
+            gestureDetector.onTouchEvent(ev)
+        }
+        return super.dispatchTouchEvent(ev)
     }
 
     private fun applySavedTheme() {
@@ -139,14 +151,23 @@ class MainActivity : AppCompatActivity() {
         }
         binding.rvSearchResults.layoutManager = layoutManager
         binding.rvSearchResults.adapter = searchAdapter
+
+        // Swipe down on results list dismisses keyboard
+        binding.rvSearchResults.addOnScrollListener(object : RecyclerView.OnScrollListener() {
+            override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
+                if (dy < -15) {
+                    hideKeyboard()
+                }
+            }
+        })
     }
 
     private fun setupListeners() {
         val density = resources.displayMetrics.density
-        val swipeThreshold = (35 * density).toInt()
-        val swipeVelocityThreshold = (35 * density).toInt()
+        val swipeThreshold = (30 * density).toInt()
+        val swipeVelocityThreshold = (25 * density).toInt()
 
-        val gestureDetector = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
+        gestureDetector = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
             override fun onDown(e: MotionEvent): Boolean = true
 
             override fun onFling(
@@ -159,9 +180,16 @@ class MainActivity : AppCompatActivity() {
                 val diffY = e2.y - e1.y
                 val diffX = e2.x - e1.x
 
-                // Swipe up in middle of screen: finger moves upwards (diffY is negative)
+                // Swipe UP (finger moves upwards) -> Open keyboard & focus search
                 if (diffY < -swipeThreshold && Math.abs(diffY) > Math.abs(diffX) && Math.abs(velocityY) > swipeVelocityThreshold) {
                     openKeyboardAndFocusSearch()
+                    return true
+                }
+
+                // Swipe DOWN (finger moves downwards) -> Hide keyboard & clear search focus
+                if (diffY > swipeThreshold && Math.abs(diffY) > Math.abs(diffX) && Math.abs(velocityY) > swipeVelocityThreshold) {
+                    hideKeyboard()
+                    binding.etSearch.clearFocus()
                     return true
                 }
                 return false
@@ -176,8 +204,15 @@ class MainActivity : AppCompatActivity() {
                 if (e1 != null) {
                     val diffY = e2.y - e1.y
                     val diffX = e2.x - e1.x
-                    if (diffY < -swipeThreshold && Math.abs(diffY) > Math.abs(diffX) * 1.2) {
+                    // Swipe UP
+                    if (diffY < -swipeThreshold && Math.abs(diffY) > Math.abs(diffX) * 1.5) {
                         openKeyboardAndFocusSearch()
+                        return true
+                    }
+                    // Swipe DOWN
+                    if (diffY > swipeThreshold && Math.abs(diffY) > Math.abs(diffX) * 1.5) {
+                        hideKeyboard()
+                        binding.etSearch.clearFocus()
                         return true
                     }
                 }
@@ -185,18 +220,22 @@ class MainActivity : AppCompatActivity() {
             }
 
             override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
-                hideKeyboard()
-                binding.etSearch.clearFocus()
+                if (binding.etSearch.hasFocus()) {
+                    hideKeyboard()
+                    binding.etSearch.clearFocus()
+                } else {
+                    openKeyboardAndFocusSearch()
+                }
                 return true
             }
         })
 
-        binding.viewDismiss.setOnTouchListener { v, event ->
-            if (gestureDetector.onTouchEvent(event)) {
-                true
+        binding.layoutHomePlaceholder.setOnClickListener {
+            if (binding.etSearch.hasFocus()) {
+                hideKeyboard()
+                binding.etSearch.clearFocus()
             } else {
-                v.performClick()
-                false
+                openKeyboardAndFocusSearch()
             }
         }
 
@@ -212,10 +251,13 @@ class MainActivity : AppCompatActivity() {
                 if (query.isBlank()) {
                     binding.btnClear.visibility = View.GONE
                     binding.rvSearchResults.visibility = View.GONE
+                    binding.layoutHomePlaceholder.visibility = View.VISIBLE
                     searchAdapter.submitList(emptyList())
+                    updatePlaceholderStats()
                 } else {
                     binding.btnClear.visibility = View.VISIBLE
                     binding.rvSearchResults.visibility = View.VISIBLE
+                    binding.layoutHomePlaceholder.visibility = View.GONE
                     performSearch(query)
                 }
             }
@@ -226,58 +268,43 @@ class MainActivity : AppCompatActivity() {
         allVisibleApps = appRepository.getVisibleApps()
     }
 
+    private fun updatePlaceholderStats() {
+        binding.tvPlaceholderPkgs.text = "│ PKGS:  ${allVisibleApps.size} apps ready"
+
+        val bm = getSystemService(Context.BATTERY_SERVICE) as? BatteryManager
+        val level = bm?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY) ?: -1
+        val isCharging = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+            bm?.getIntProperty(BatteryManager.BATTERY_PROPERTY_STATUS) == BatteryManager.BATTERY_STATUS_CHARGING
+        } else {
+            false
+        }
+        val icon = if (isCharging) " ⚡" else ""
+        if (level >= 0) {
+            binding.tvPlaceholderBattery.text = "│ BATT:  $level%$icon"
+        } else {
+            binding.tvPlaceholderBattery.text = "│ BATT:  100%"
+        }
+    }
+
+    /**
+     * Bottom-to-Top Results Stacking:
+     * In a RecyclerView with stackFromEnd = true:
+     * - The first item in results (index 0) appears at the TOP of the screen.
+     * - The last item in results (index results.size - 1) appears at the BOTTOM of the screen (closest to the search pill).
+     *
+     * Desired visual layout from BOTTOM to TOP:
+     * 1. Search input (bottom)
+     * 2. Matching Apps (immediately above input)
+     * 3. Matching Contacts (above apps)
+     * 4. Math calculation (if applicable) OR Web Search magnifying glass (at the top)
+     * 5. Special action chips (at the very top)
+     */
     private fun performSearch(query: String) {
         val trimmed = query.trim()
         val lower = trimmed.lowercase(Locale.ROOT)
         val results = mutableListOf<SearchResult>()
 
-        // 1. Direct Phone Number Detection (Click to Chat)
-        if (ClickToChatHelper.isPossiblePhoneNumber(trimmed)) {
-            val parsed = ClickToChatHelper.parsePhoneNumber(trimmed)
-            results.add(
-                SearchResult.ClickToChatCard(
-                    rawInput = trimmed,
-                    formattedNumber = parsed.formattedDisplay,
-                    internationalNumber = parsed.internationalDigits,
-                    countryLabel = parsed.country
-                )
-            )
-        }
-
-        // 2. Inline Calculator Expression
-        if (MathEvaluator.isMathExpression(trimmed)) {
-            val calcResult = MathEvaluator.evaluate(trimmed)
-            if (calcResult != null) {
-                results.add(SearchResult.CalculatorItem(trimmed, calcResult))
-            }
-        }
-
-        // 3. Apps (Primero se listan las apps que coinciden)
-        val matchingApps = allVisibleApps.filter {
-            it.label.contains(trimmed, ignoreCase = true)
-        }.take(5)
-
-        for (app in matchingApps) {
-            results.add(SearchResult.AppItem(app))
-        }
-
-        // 4. Contact Search (Luego se listan los contactos si aparecen)
-        if (trimmed.length >= 2 && !trimmed.all { it.isDigit() }) {
-            if (contactRepository.hasPermission()) {
-                val contacts = contactRepository.searchContacts(trimmed, limit = 5)
-                for (c in contacts) {
-                    results.add(SearchResult.ContactItem(c))
-                }
-            } else if (!hasAskedContactsPermission) {
-                hasAskedContactsPermission = true
-                requestContactsLauncher.launch(Manifest.permission.READ_CONTACTS)
-            }
-        }
-
-        // 5. Lupa de búsqueda en el navegador (al final)
-        results.add(SearchResult.WebSearchItem(trimmed))
-
-        // 6. Botones de acción especial (Temas o Apps Ocultas: después de la lupa del navegador)
+        // 1. Special Action Chips (Topmost item)
         val isHiddenChip = lower.startsWith("hid") || lower.startsWith("ocul")
         val isThemeChip = lower.startsWith("tema") || lower.startsWith("theme")
 
@@ -299,6 +326,54 @@ class MainActivity : AppCompatActivity() {
                     iconRes = R.drawable.ic_theme
                 )
             )
+        }
+
+        // 2. Math calculation IF applicable, OTHERWISE Web Search magnifying glass (At the top of results)
+        val isMath = MathEvaluator.isMathExpression(trimmed)
+        if (isMath) {
+            val calcResult = MathEvaluator.evaluate(trimmed)
+            if (calcResult != null) {
+                results.add(SearchResult.CalculatorItem(trimmed, calcResult))
+            }
+        } else {
+            results.add(SearchResult.WebSearchItem(trimmed))
+        }
+
+        // 3. Direct Phone Number Detection (Click to Chat card)
+        if (ClickToChatHelper.isPossiblePhoneNumber(trimmed)) {
+            val parsed = ClickToChatHelper.parsePhoneNumber(trimmed)
+            results.add(
+                SearchResult.ClickToChatCard(
+                    rawInput = trimmed,
+                    formattedNumber = parsed.formattedDisplay,
+                    internationalNumber = parsed.internationalDigits,
+                    countryLabel = parsed.country
+                )
+            )
+        }
+
+        // 4. Contacts (One above another, located above the apps)
+        if (trimmed.length >= 2 && !trimmed.all { it.isDigit() }) {
+            if (contactRepository.hasPermission()) {
+                val contacts = contactRepository.searchContacts(trimmed, limit = 5)
+                // Add in reverse so the best match is closer to the apps/thumb
+                for (c in contacts.reversed()) {
+                    results.add(SearchResult.ContactItem(c))
+                }
+            } else if (!hasAskedContactsPermission) {
+                hasAskedContactsPermission = true
+                requestContactsLauncher.launch(Manifest.permission.READ_CONTACTS)
+            }
+        }
+
+        // 5. Apps (One above another, positioned closest to the bottom search input)
+        val matchingApps = allVisibleApps.filter {
+            it.label.contains(trimmed, ignoreCase = true)
+        }.take(5)
+
+        // Add apps in reverse order so the #1 best match sits directly above the search input pill
+        for (app in matchingApps.reversed()) {
+            results.add(SearchResult.AppItem(app))
         }
 
         searchAdapter.submitList(results)
@@ -398,8 +473,10 @@ class MainActivity : AppCompatActivity() {
     private fun clearSearch() {
         binding.etSearch.setText("")
         binding.rvSearchResults.visibility = View.GONE
+        binding.layoutHomePlaceholder.visibility = View.VISIBLE
         hideKeyboard()
         binding.etSearch.clearFocus()
+        updatePlaceholderStats()
     }
 
     private fun hideKeyboard() {

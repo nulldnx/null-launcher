@@ -8,4 +8,11 @@
     <attr name="launcherPillBg" format="color" />
     <attr name="launcherPillBorder" format="color" />
     <attr name="launcherChipBg" format="color" />
+
+    <!-- Hacker Terminal Attributes -->
+    <attr name="launcherTerminalBg" format="color" />
+    <attr name="launcherTerminalBorder" format="color" />
+    <attr name="launcherPromptUser" format="color" />
+    <attr name="launcherPromptPath" format="color" />
+    <attr name="launcherAccent" format="color" />
 </resources>

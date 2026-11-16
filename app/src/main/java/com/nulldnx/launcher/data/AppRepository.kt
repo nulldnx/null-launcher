@@ -55,6 +55,19 @@ class AppRepository(private val context: Context) {
             val pkg = ri.activityInfo.packageName
             if (pkg == ownPackage) continue // Skip launcher itself
 
+            // Skip frozen / disabled activities or applications
+            if (!ri.activityInfo.isEnabled || !ri.activityInfo.applicationInfo.enabled) continue
+
+            val appEnabled = try {
+                val setting = pm.getApplicationEnabledSetting(pkg)
+                setting != PackageManager.COMPONENT_ENABLED_STATE_DISABLED &&
+                setting != PackageManager.COMPONENT_ENABLED_STATE_DISABLED_USER &&
+                setting != PackageManager.COMPONENT_ENABLED_STATE_DISABLED_UNTIL_USED
+            } catch (_: Exception) {
+                true
+            }
+            if (!appEnabled) continue
+
             val name = ri.loadLabel(pm)?.toString() ?: pkg
             val icon = try {
                 ri.loadIcon(pm)
