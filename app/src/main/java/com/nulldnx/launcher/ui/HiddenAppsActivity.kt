@@ -181,7 +181,7 @@ class HiddenAppsActivity : AppCompatActivity() {
             val isHidden = hiddenSet.contains(app.packageName)
             holder.binding.cbIsHidden.isChecked = isHidden
 
-            holder.itemView.setOnClickListener {
+            fun toggle() {
                 if (hiddenSet.contains(app.packageName)) {
                     hiddenSet.remove(app.packageName)
                     holder.binding.cbIsHidden.isChecked = false
@@ -190,6 +190,9 @@ class HiddenAppsActivity : AppCompatActivity() {
                     holder.binding.cbIsHidden.isChecked = true
                 }
             }
+
+            holder.itemView.setOnClickListener { toggle() }
+            holder.binding.cbIsHidden.setOnClickListener { toggle() }
         }
 
         override fun getItemCount(): Int = apps.size

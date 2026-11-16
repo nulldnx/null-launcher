@@ -108,7 +108,8 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        loadApps()
+        appRepository.invalidateCache()
+        loadApps(forceRefresh = true)
         val query = binding.etSearch.text.toString()
         if (query.isNotBlank()) {
             performSearch(query)
@@ -368,7 +369,9 @@ class MainActivity : AppCompatActivity() {
         }
 
         // 5. Apps (One above another, positioned closest to the bottom search input)
+        val hiddenPackages = appRepository.getHiddenPackages()
         val matchingApps = allVisibleApps.filter {
+            !it.isHidden && !hiddenPackages.contains(it.packageName) &&
             it.label.contains(trimmed, ignoreCase = true)
         }.take(5)
 
