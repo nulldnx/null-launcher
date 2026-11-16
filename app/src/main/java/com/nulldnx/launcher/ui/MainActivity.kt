@@ -7,7 +7,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
 import android.net.Uri
-import android.os.BatteryManager
 import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
@@ -77,13 +76,11 @@ class MainActivity : AppCompatActivity() {
         setupRecyclerView()
         setupListeners()
         loadApps()
-        updatePlaceholderStats()
     }
 
     override fun onResume() {
         super.onResume()
         loadApps()
-        updatePlaceholderStats()
         val query = binding.etSearch.text.toString()
         if (query.isNotBlank()) {
             performSearch(query)
@@ -230,7 +227,7 @@ class MainActivity : AppCompatActivity() {
             }
         })
 
-        binding.layoutHomePlaceholder.setOnClickListener {
+        binding.viewDismiss.setOnClickListener {
             if (binding.etSearch.hasFocus()) {
                 hideKeyboard()
                 binding.etSearch.clearFocus()
@@ -251,13 +248,10 @@ class MainActivity : AppCompatActivity() {
                 if (query.isBlank()) {
                     binding.btnClear.visibility = View.GONE
                     binding.rvSearchResults.visibility = View.GONE
-                    binding.layoutHomePlaceholder.visibility = View.VISIBLE
                     searchAdapter.submitList(emptyList())
-                    updatePlaceholderStats()
                 } else {
                     binding.btnClear.visibility = View.VISIBLE
                     binding.rvSearchResults.visibility = View.VISIBLE
-                    binding.layoutHomePlaceholder.visibility = View.GONE
                     performSearch(query)
                 }
             }
@@ -268,29 +262,11 @@ class MainActivity : AppCompatActivity() {
         allVisibleApps = appRepository.getVisibleApps()
     }
 
-    private fun updatePlaceholderStats() {
-        binding.tvPlaceholderPkgs.text = "│ PKGS:  ${allVisibleApps.size} apps ready"
-
-        val bm = getSystemService(Context.BATTERY_SERVICE) as? BatteryManager
-        val level = bm?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY) ?: -1
-        val isCharging = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
-            bm?.getIntProperty(BatteryManager.BATTERY_PROPERTY_STATUS) == BatteryManager.BATTERY_STATUS_CHARGING
-        } else {
-            false
-        }
-        val icon = if (isCharging) " ⚡" else ""
-        if (level >= 0) {
-            binding.tvPlaceholderBattery.text = "│ BATT:  $level%$icon"
-        } else {
-            binding.tvPlaceholderBattery.text = "│ BATT:  100%"
-        }
-    }
-
     /**
      * Bottom-to-Top Results Stacking:
      * In a RecyclerView with stackFromEnd = true:
-     * - The first item in results (index 0) appears at the TOP of the screen.
-     * - The last item in results (index results.size - 1) appears at the BOTTOM of the screen (closest to the search pill).
+     * - Position 0 appears at the TOP of the screen.
+     * - Position results.size - 1 appears at the BOTTOM of the screen (closest to the search pill).
      *
      * Desired visual layout from BOTTOM to TOP:
      * 1. Search input (bottom)
@@ -473,10 +449,8 @@ class MainActivity : AppCompatActivity() {
     private fun clearSearch() {
         binding.etSearch.setText("")
         binding.rvSearchResults.visibility = View.GONE
-        binding.layoutHomePlaceholder.visibility = View.VISIBLE
         hideKeyboard()
         binding.etSearch.clearFocus()
-        updatePlaceholderStats()
     }
 
     private fun hideKeyboard() {
