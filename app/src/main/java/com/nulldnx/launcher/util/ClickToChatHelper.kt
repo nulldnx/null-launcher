@@ -119,18 +119,65 @@ object ClickToChatHelper {
 
     fun openTelegram(context: Context, internationalDigits: String) {
         val clean = internationalDigits.trimStart('+')
-        val uri = Uri.parse("https://t.me/+$clean")
-        val intent = Intent(Intent.ACTION_VIEW, uri).apply {
-            setPackage("org.telegram.messenger")
-        }
-        try {
-            context.startActivity(intent)
-        } catch (_: Exception) {
-            try {
-                context.startActivity(Intent(Intent.ACTION_VIEW, uri))
-            } catch (e: Exception) {
-                Toast.makeText(context, "No se pudo abrir Telegram", Toast.LENGTH_SHORT).show()
+        // Schemes to directly compose a message:
+        // 1. "tg://msg?to=+<clean>" opens the direct chat message composer
+        // 2. "https://t.me/+<clean>?text=" forces Telegram to open the chat instead of contact profile
+        val tgDirectUri = Uri.parse("tg://msg?to=+$clean")
+        val tgWebUri = Uri.parse("https://t.me/+$clean?text=")
+
+        val telegramPackages = listOf(
+            "org.thunderdog.challegram", // Telegram X
+            "org.telegram.messenger",   // Telegram Oficial
+            "org.telegram.messenger.web",
+            "org.telegram.plus"
+        )
+
+        // 1. Try direct tg://msg with installed telegram package
+        for (pkg in telegramPackages) {
+            val intent = Intent(Intent.ACTION_VIEW, tgDirectUri).apply {
+                setPackage(pkg)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
+            if (intent.resolveActivity(context.packageManager) != null) {
+                try {
+                    context.startActivity(intent)
+                    return
+                } catch (_: Exception) {}
+            }
+        }
+
+        // 2. Try generic tg://msg
+        val genericIntent = Intent(Intent.ACTION_VIEW, tgDirectUri).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        if (genericIntent.resolveActivity(context.packageManager) != null) {
+            try {
+                context.startActivity(genericIntent)
+                return
+            } catch (_: Exception) {}
+        }
+
+        // 3. Fallback: web t.me with ?text= parameter targeted to installed Telegram client
+        for (pkg in telegramPackages) {
+            val webIntent = Intent(Intent.ACTION_VIEW, tgWebUri).apply {
+                setPackage(pkg)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            if (webIntent.resolveActivity(context.packageManager) != null) {
+                try {
+                    context.startActivity(webIntent)
+                    return
+                } catch (_: Exception) {}
+            }
+        }
+
+        try {
+            val fallback = Intent(Intent.ACTION_VIEW, tgWebUri).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(fallback)
+        } catch (e: Exception) {
+            Toast.makeText(context, "No se pudo abrir Telegram", Toast.LENGTH_SHORT).show()
         }
     }
 
