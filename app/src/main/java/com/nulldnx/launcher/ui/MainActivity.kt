@@ -93,6 +93,12 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    override fun onPause() {
+        super.onPause()
+        hideKeyboard()
+        clearSearch()
+    }
+
     /**
      * Global gesture handling:
      * - De abajo para arriba (Swipe UP): Abre el teclado y enfoca el buscador.
@@ -149,22 +155,32 @@ class MainActivity : AppCompatActivity() {
     private fun setupRecyclerView() {
         searchAdapter = SearchAdapter(
             onAppClicked = { app ->
-                appRepository.launchApp(this, app)
+                hideKeyboard()
                 clearSearch()
+                appRepository.launchApp(this, app)
             },
             onContactClicked = { contact ->
+                hideKeyboard()
                 showContactActionsDialog(contact)
             },
             onWhatsAppClicked = { intlNumber ->
+                hideKeyboard()
+                clearSearch()
                 ClickToChatHelper.openWhatsApp(this, intlNumber)
             },
             onTelegramClicked = { intlNumber ->
+                hideKeyboard()
+                clearSearch()
                 ClickToChatHelper.openTelegram(this, intlNumber)
             },
             onCallClicked = { intlNumber ->
+                hideKeyboard()
+                clearSearch()
                 ClickToChatHelper.openDialer(this, intlNumber)
             },
             onSmsClicked = { intlNumber ->
+                hideKeyboard()
+                clearSearch()
                 ClickToChatHelper.openSms(this, intlNumber)
             },
             onCalculatorClicked = { result ->
@@ -173,13 +189,16 @@ class MainActivity : AppCompatActivity() {
                 binding.etSearch.setSelection(result.length)
             },
             onWebSearchClicked = { query ->
+                hideKeyboard()
+                clearSearch()
                 openWebSearch(query)
             },
             onChipClicked = { chipId ->
+                hideKeyboard()
+                clearSearch()
                 when (chipId) {
                     "hidden_apps" -> {
                         startActivity(Intent(this, HiddenAppsActivity::class.java))
-                        clearSearch()
                     }
                     "theme_settings" -> {
                         showThemePickerDialog()
@@ -424,7 +443,9 @@ class MainActivity : AppCompatActivity() {
 
     private fun hideKeyboard() {
         val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
-        imm?.hideSoftInputFromWindow(binding.etSearch.windowToken, 0)
+        val view = currentFocus ?: binding.etSearch
+        imm?.hideSoftInputFromWindow(view.windowToken, 0)
+        binding.etSearch.clearFocus()
     }
 
     @Deprecated("Deprecated in Java")
