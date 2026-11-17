@@ -14,8 +14,8 @@
 
     <!-- Hidden Apps / App Guardian -->
     <string name="title_hidden_apps">Apps Ocultas</string>
-    <string name="chip_hidden_apps">🔒 Apps Ocultas</string>
-    <string name="chip_theme">🎨 Temas</string>
+    <string name="chip_hidden_apps">Apps Ocultas</string>
+    <string name="chip_theme">Claro / Oscuro</string>
     <string name="hidden_apps_desc">Gestiona tus aplicaciones protegidas y ocultas</string>
     <string name="btn_edit">Editar</string>
     <string name="btn_save">Guardar</string>

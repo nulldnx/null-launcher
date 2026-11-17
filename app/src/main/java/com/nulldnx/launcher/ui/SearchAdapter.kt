@@ -38,6 +38,9 @@ class SearchAdapter(
 
     private var items: List<SearchResult> = emptyList()
 
+    val currentList: List<SearchResult>
+        get() = items
+
     fun submitList(newItems: List<SearchResult>) {
         items = newItems
         notifyDataSetChanged()

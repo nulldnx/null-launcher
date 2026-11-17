@@ -254,6 +254,30 @@ class MainActivity : AppCompatActivity() {
             clearSearch()
         }
 
+        binding.etSearch.setOnEditorActionListener { _, _, _ ->
+            val q = binding.etSearch.text?.toString()?.trim()?.lowercase(Locale.ROOT) ?: ""
+            if (q == ".tema" || q == ".temas") {
+                hideKeyboard()
+                showThemePickerDialog()
+                true
+            } else if (q == ".oculta" || q == ".ocultas") {
+                hideKeyboard()
+                clearSearch()
+                startActivity(Intent(this, HiddenAppsActivity::class.java))
+                true
+            } else {
+                val firstApp = searchAdapter.currentList.filterIsInstance<SearchResult.AppItem>().firstOrNull()
+                if (firstApp != null) {
+                    hideKeyboard()
+                    clearSearch()
+                    appRepository.launchApp(this, firstApp.app)
+                    true
+                } else {
+                    false
+                }
+            }
+        }
+
         binding.etSearch.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
@@ -306,19 +330,9 @@ class MainActivity : AppCompatActivity() {
         val lower = trimmed.lowercase(Locale.ROOT)
         val results = mutableListOf<SearchResult>()
 
-        // 1. Special Action Chips (Topmost item)
-        val isHiddenChip = lower.startsWith("hid") || lower.startsWith("ocul")
-        val isThemeChip = lower.startsWith("tema") || lower.startsWith("theme")
-
-        if (isHiddenChip) {
-            results.add(
-                SearchResult.ChipActionItem(
-                    id = "hidden_apps",
-                    label = getString(R.string.chip_hidden_apps),
-                    iconRes = R.drawable.ic_lock
-                )
-            )
-        }
+        // 1. Special Action Chips (Triggered exclusively via dot-commands .tema and .oculta)
+        val isHiddenChip = lower == ".oculta" || lower == ".ocultas"
+        val isThemeChip = lower == ".tema" || lower == ".temas"
 
         if (isThemeChip) {
             results.add(
@@ -328,6 +342,20 @@ class MainActivity : AppCompatActivity() {
                     iconRes = R.drawable.ic_theme
                 )
             )
+            searchAdapter.submitList(results)
+            return
+        }
+
+        if (isHiddenChip) {
+            results.add(
+                SearchResult.ChipActionItem(
+                    id = "hidden_apps",
+                    label = getString(R.string.chip_hidden_apps),
+                    iconRes = R.drawable.ic_lock
+                )
+            )
+            searchAdapter.submitList(results)
+            return
         }
 
         // 2. Math calculation IF applicable, OTHERWISE Web Search magnifying glass (At the top of results)
@@ -418,6 +446,11 @@ class MainActivity : AppCompatActivity() {
         }
 
         dialog.show()
+
+        val displayMetrics = resources.displayMetrics
+        val screenWidth = displayMetrics.widthPixels
+        val targetWidth = (screenWidth * 0.85).toInt().coerceAtMost((360 * displayMetrics.density).toInt())
+        dialog.window?.setLayout(targetWidth, android.view.ViewGroup.LayoutParams.WRAP_CONTENT)
     }
 
     private fun showThemePickerDialog() {
@@ -447,6 +480,11 @@ class MainActivity : AppCompatActivity() {
         }
 
         dialog.show()
+
+        val displayMetrics = resources.displayMetrics
+        val screenWidth = displayMetrics.widthPixels
+        val targetWidth = (screenWidth * 0.85).toInt().coerceAtMost((360 * displayMetrics.density).toInt())
+        dialog.window?.setLayout(targetWidth, android.view.ViewGroup.LayoutParams.WRAP_CONTENT)
     }
 
     private fun openWebSearch(query: String) {

@@ -129,6 +129,11 @@ class HiddenAppsActivity : AppCompatActivity() {
         }
 
         dialog.show()
+
+        val displayMetrics = resources.displayMetrics
+        val screenWidth = displayMetrics.widthPixels
+        val targetWidth = (screenWidth * 0.90).toInt().coerceAtMost((400 * displayMetrics.density).toInt())
+        dialog.window?.setLayout(targetWidth, android.view.ViewGroup.LayoutParams.WRAP_CONTENT)
     }
 
     // Grid Adapter for Hidden Apps
