@@ -32,7 +32,9 @@ import com.nulldnx.launcher.model.AppInfo
 import com.nulldnx.launcher.model.ContactInfo
 import com.nulldnx.launcher.model.SearchResult
 import com.nulldnx.launcher.util.ClickToChatHelper
+import com.nulldnx.launcher.util.DotCommands
 import com.nulldnx.launcher.util.MathEvaluator
+import com.nulldnx.launcher.util.PowerActionHelper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -226,6 +228,9 @@ class MainActivity : AppCompatActivity() {
                     "theme_settings" -> {
                         showThemePickerDialog()
                     }
+                    "power_menu" -> {
+                        PowerActionHelper.openPowerMenu(this)
+                    }
                 }
             }
         )
@@ -250,20 +255,30 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        binding.viewDismiss.setOnLongClickListener {
+            PowerActionHelper.lockScreen(this)
+            true
+        }
+
         binding.btnClear.setOnClickListener {
             clearSearch()
         }
 
         binding.etSearch.setOnEditorActionListener { _, _, _ ->
-            val q = binding.etSearch.text?.toString()?.trim()?.lowercase(Locale.ROOT) ?: ""
-            if (q == ".tema" || q == ".temas" || q == ".theme" || q == ".themes") {
+            val q = binding.etSearch.text?.toString() ?: ""
+            if (DotCommands.isTheme(q)) {
                 hideKeyboard()
                 showThemePickerDialog()
                 true
-            } else if (q == ".oculta" || q == ".ocultas" || q == ".hidden") {
+            } else if (DotCommands.isHidden(q)) {
                 hideKeyboard()
                 clearSearch()
                 startActivity(Intent(this, HiddenAppsActivity::class.java))
+                true
+            } else if (DotCommands.isPower(q)) {
+                hideKeyboard()
+                clearSearch()
+                PowerActionHelper.openPowerMenu(this)
                 true
             } else {
                 val firstApp = searchAdapter.currentList.filterIsInstance<SearchResult.AppItem>().firstOrNull()
@@ -327,14 +342,10 @@ class MainActivity : AppCompatActivity() {
      */
     private fun performSearch(query: String) {
         val trimmed = query.trim()
-        val lower = trimmed.lowercase(Locale.ROOT)
         val results = mutableListOf<SearchResult>()
 
-        // 1. Special Action Chips (Triggered exclusively via dot-commands .theme / .tema and .hidden / .oculta)
-        val isHiddenChip = lower == ".oculta" || lower == ".ocultas" || lower == ".hidden"
-        val isThemeChip = lower == ".tema" || lower == ".temas" || lower == ".theme" || lower == ".themes"
-
-        if (isThemeChip) {
+        // 1. Special Action Chips (Triggered exclusively via dot-commands .theme, .hidden, and .power)
+        if (DotCommands.isTheme(trimmed)) {
             results.add(
                 SearchResult.ChipActionItem(
                     id = "theme_settings",
@@ -346,12 +357,24 @@ class MainActivity : AppCompatActivity() {
             return
         }
 
-        if (isHiddenChip) {
+        if (DotCommands.isHidden(trimmed)) {
             results.add(
                 SearchResult.ChipActionItem(
                     id = "hidden_apps",
                     label = getString(R.string.chip_hidden_apps),
                     iconRes = R.drawable.ic_lock
+                )
+            )
+            searchAdapter.submitList(results)
+            return
+        }
+
+        if (DotCommands.isPower(trimmed)) {
+            results.add(
+                SearchResult.ChipActionItem(
+                    id = "power_menu",
+                    label = getString(R.string.chip_power),
+                    iconRes = R.drawable.ic_power
                 )
             )
             searchAdapter.submitList(results)

@@ -16,6 +16,7 @@
     <string name="title_hidden_apps">Hidden Apps</string>
     <string name="chip_hidden_apps">Hidden Apps</string>
     <string name="chip_theme">Light / Dark</string>
+    <string name="chip_power">Power Menu</string>
     <string name="hidden_apps_desc">Manage your protected and hidden applications</string>
     <string name="btn_edit">Edit</string>
     <string name="btn_save">Save</string>
@@ -36,6 +37,13 @@
     <string name="setting_fullscreen_title">Full Screen</string>
     <string name="setting_fullscreen_desc">Hide status bar for complete immersion</string>
     <string name="setting_default_launcher">Set as default Launcher</string>
+
+    <!-- Power & Accessibility -->
+    <string name="accessibility_service_name">Launcher Screen &amp; Power Control</string>
+    <string name="accessibility_service_desc">Allows Null Launcher to turn off the screen on long-press and open the power menu via .power command.</string>
+    <string name="accessibility_prompt">Enable Launcher in Accessibility Settings to control power.</string>
+    <string name="device_admin_prompt">Activate Device Administrator to turn off screen.</string>
+    <string name="device_admin_desc">Allows Null Launcher to lock and turn off the screen.</string>
 
     <!-- Permissions -->
     <string name="permission_contacts_rationale">Contacts read permission is required to search contacts by name and open direct WhatsApp chat.</string>

@@ -1,72 +1,78 @@
 package com.nulldnx.launcher
 
+import com.nulldnx.launcher.util.DotCommands
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.util.Locale
 
 class DotCommandTriggerTest {
 
-    private fun isThemeTrigger(query: String): Boolean {
-        val lower = query.trim().lowercase(Locale.ROOT)
-        return lower == ".tema" || lower == ".temas"
-    }
+    @Test
+    fun testThemeCommandStrictMatching() {
+        // Only exact command .theme is accepted
+        assertTrue(DotCommands.isTheme(".theme"))
+        assertTrue(DotCommands.isTheme(".THEME"))
+        assertTrue(DotCommands.isTheme("  .theme  "))
 
-    private fun isHiddenTrigger(query: String): Boolean {
-        val lower = query.trim().lowercase(Locale.ROOT)
-        return lower == ".oculta" || lower == ".ocultas"
+        // Plural, Spanish, or partial variations must be strictly rejected
+        assertFalse(DotCommands.isTheme(".themes"))
+        assertFalse(DotCommands.isTheme(".THEMES"))
+        assertFalse(DotCommands.isTheme(".tema"))
+        assertFalse(DotCommands.isTheme(".temas"))
+        assertFalse(DotCommands.isTheme("theme"))
+        assertFalse(DotCommands.isTheme("themes"))
+        assertFalse(DotCommands.isTheme(".t"))
+        assertFalse(DotCommands.isTheme(".th"))
+        assertFalse(DotCommands.isTheme(".theme1"))
     }
 
     @Test
-    fun testThemeTriggerExclusivity() {
-        // Valid triggers
-        assertTrue(isThemeTrigger(".tema"))
-        assertTrue(isThemeTrigger(".temas"))
-        assertTrue(isThemeTrigger(".TEMA"))
-        assertTrue(isThemeTrigger("  .tema  "))
+    fun testHiddenCommandStrictMatching() {
+        // Only exact command .hidden is accepted
+        assertTrue(DotCommands.isHidden(".hidden"))
+        assertTrue(DotCommands.isHidden(".HIDDEN"))
+        assertTrue(DotCommands.isHidden("  .hidden  "))
 
-        // Invalid triggers: normal search queries must NEVER trigger the theme button
-        assertFalse(isThemeTrigger("tema"))
-        assertFalse(isThemeTrigger("temas"))
-        assertFalse(isThemeTrigger("theme"))
-        assertFalse(isThemeTrigger("themes"))
-        assertFalse(isThemeTrigger(".t"))
-        assertFalse(isThemeTrigger(".te"))
-        assertFalse(isThemeTrigger(".tem"))
-        assertFalse(isThemeTrigger(".theme"))
-        assertFalse(isThemeTrigger("ajustes"))
-        assertFalse(isThemeTrigger("settings"))
+        // Plural, Spanish, or partial variations must be strictly rejected
+        assertFalse(DotCommands.isHidden(".hiddens"))
+        assertFalse(DotCommands.isHidden(".HIDDENS"))
+        assertFalse(DotCommands.isHidden(".oculta"))
+        assertFalse(DotCommands.isHidden(".ocultas"))
+        assertFalse(DotCommands.isHidden("hidden"))
+        assertFalse(DotCommands.isHidden("hiddens"))
+        assertFalse(DotCommands.isHidden(".h"))
+        assertFalse(DotCommands.isHidden(".hid"))
+        assertFalse(DotCommands.isHidden(".hidden1"))
     }
 
     @Test
-    fun testHiddenAppsTriggerExclusivity() {
-        // Valid triggers
-        assertTrue(isHiddenTrigger(".oculta"))
-        assertTrue(isHiddenTrigger(".ocultas"))
-        assertTrue(isHiddenTrigger(".OCULTA"))
-        assertTrue(isHiddenTrigger("  .oculta  "))
+    fun testPowerCommandStrictMatching() {
+        // Only exact command .power is accepted
+        assertTrue(DotCommands.isPower(".power"))
+        assertTrue(DotCommands.isPower(".POWER"))
+        assertTrue(DotCommands.isPower("  .power  "))
 
-        // Invalid triggers: normal search queries must NEVER expose the hidden drawer
-        assertFalse(isHiddenTrigger("oculta"))
-        assertFalse(isHiddenTrigger("ocultas"))
-        assertFalse(isHiddenTrigger("ocul"))
-        assertFalse(isHiddenTrigger("hid"))
-        assertFalse(isHiddenTrigger("hidden"))
-        assertFalse(isHiddenTrigger(".o"))
-        assertFalse(isHiddenTrigger(".oc"))
-        assertFalse(isHiddenTrigger(".ocu"))
-        assertFalse(isHiddenTrigger("secret"))
-        assertFalse(isHiddenTrigger("bóveda"))
+        // Plural, Spanish, or partial variations must be strictly rejected
+        assertFalse(DotCommands.isPower(".powers"))
+        assertFalse(DotCommands.isPower(".POWERS"))
+        assertFalse(DotCommands.isPower(".apagar"))
+        assertFalse(DotCommands.isPower(".reiniciar"))
+        assertFalse(DotCommands.isPower("power"))
+        assertFalse(DotCommands.isPower("powers"))
+        assertFalse(DotCommands.isPower(".p"))
+        assertFalse(DotCommands.isPower(".pow"))
+        assertFalse(DotCommands.isPower(".power1"))
     }
 
     @Test
-    fun testMutualExclusion() {
-        // Theme trigger must not trigger hidden apps
-        assertFalse(isHiddenTrigger(".tema"))
-        assertFalse(isHiddenTrigger(".temas"))
+    fun testMutualExclusionBetweenCommands() {
+        assertFalse(DotCommands.isTheme(".hidden"))
+        assertFalse(DotCommands.isTheme(".power"))
 
-        // Hidden apps trigger must not trigger theme
-        assertFalse(isThemeTrigger(".oculta"))
-        assertFalse(isThemeTrigger(".ocultas"))
+        assertFalse(DotCommands.isHidden(".theme"))
+        assertFalse(DotCommands.isHidden(".power"))
+
+        assertFalse(DotCommands.isPower(".theme"))
+        assertFalse(DotCommands.isPower(".hidden"))
     }
 }
