@@ -18,7 +18,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="4dp"
-        android:text="Marca las aplicaciones que no deseas ver en la búsqueda:"
+        android:text="Select apps you want to hide from search:"
         android:textColor="?attr/launcherTextSecondary"
         android:textSize="13sp" />
 

@@ -62,7 +62,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Privacidad y Enfoque"
+                android:text="Privacy and Focus"
                 android:textColor="?attr/launcherTextPrimary"
                 android:textSize="14sp"
                 android:textStyle="bold" />

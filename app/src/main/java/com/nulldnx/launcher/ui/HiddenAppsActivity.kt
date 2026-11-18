@@ -125,7 +125,7 @@ class HiddenAppsActivity : AppCompatActivity() {
             appRepository.setHiddenPackages(currentlyHidden)
             loadHiddenApps()
             dialog.dismiss()
-            Toast.makeText(this, "Aplicaciones actualizadas", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Apps updated", Toast.LENGTH_SHORT).show()
         }
 
         dialog.show()

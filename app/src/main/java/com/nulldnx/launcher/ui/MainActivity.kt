@@ -207,7 +207,7 @@ class MainActivity : AppCompatActivity() {
                 ClickToChatHelper.openSms(this, intlNumber)
             },
             onCalculatorClicked = { result ->
-                copyToClipboard("Resultado", result)
+                copyToClipboard("Result", result)
                 binding.etSearch.setText(result)
                 binding.etSearch.setSelection(result.length)
             },
@@ -256,11 +256,11 @@ class MainActivity : AppCompatActivity() {
 
         binding.etSearch.setOnEditorActionListener { _, _, _ ->
             val q = binding.etSearch.text?.toString()?.trim()?.lowercase(Locale.ROOT) ?: ""
-            if (q == ".tema" || q == ".temas") {
+            if (q == ".tema" || q == ".temas" || q == ".theme" || q == ".themes") {
                 hideKeyboard()
                 showThemePickerDialog()
                 true
-            } else if (q == ".oculta" || q == ".ocultas") {
+            } else if (q == ".oculta" || q == ".ocultas" || q == ".hidden") {
                 hideKeyboard()
                 clearSearch()
                 startActivity(Intent(this, HiddenAppsActivity::class.java))
@@ -330,9 +330,9 @@ class MainActivity : AppCompatActivity() {
         val lower = trimmed.lowercase(Locale.ROOT)
         val results = mutableListOf<SearchResult>()
 
-        // 1. Special Action Chips (Triggered exclusively via dot-commands .tema and .oculta)
-        val isHiddenChip = lower == ".oculta" || lower == ".ocultas"
-        val isThemeChip = lower == ".tema" || lower == ".temas"
+        // 1. Special Action Chips (Triggered exclusively via dot-commands .theme / .tema and .hidden / .oculta)
+        val isHiddenChip = lower == ".oculta" || lower == ".ocultas" || lower == ".hidden"
+        val isThemeChip = lower == ".tema" || lower == ".temas" || lower == ".theme" || lower == ".themes"
 
         if (isThemeChip) {
             results.add(
@@ -493,7 +493,7 @@ class MainActivity : AppCompatActivity() {
         try {
             startActivity(intent)
         } catch (_: Exception) {
-            Toast.makeText(this, "No se pudo abrir el navegador", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Could not open browser", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -501,7 +501,7 @@ class MainActivity : AppCompatActivity() {
         val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         val clip = ClipData.newPlainText(label, text)
         clipboard.setPrimaryClip(clip)
-        Toast.makeText(this, "Copiado: $text", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, "Copied: $text", Toast.LENGTH_SHORT).show()
     }
 
     private fun openKeyboardAndFocusSearch() {

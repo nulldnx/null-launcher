@@ -50,6 +50,6 @@ class ClickToChatHelperTest {
         val parsed = ClickToChatHelper.parsePhoneNumber("+1 415 555 2671")
         assertEquals("14155552671", parsed.internationalDigits)
         assertEquals("+14155552671", parsed.formattedDisplay)
-        assertEquals("INTERNACIONAL", parsed.country)
+        assertEquals("INTERNATIONAL", parsed.country)
     }
 }

@@ -86,7 +86,7 @@ object ClickToChatHelper {
             return ParsedPhone(
                 internationalDigits = digits,
                 formattedDisplay = "+$digits",
-                country = "INTERNACIONAL"
+                country = "INTERNATIONAL"
             )
         }
 
@@ -95,7 +95,7 @@ object ClickToChatHelper {
         return ParsedPhone(
             internationalDigits = digits,
             formattedDisplay = formatted,
-            country = "DIRECTO"
+            country = "DIRECT"
         )
     }
 
@@ -112,7 +112,7 @@ object ClickToChatHelper {
                 // Fallback to WhatsApp Business or browser chooser
                 context.startActivity(Intent(Intent.ACTION_VIEW, uri))
             } catch (e: Exception) {
-                Toast.makeText(context, "No se pudo abrir WhatsApp", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, "Could not open WhatsApp", Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -148,7 +148,7 @@ object ClickToChatHelper {
             }
             context.startActivity(fallback)
         } catch (e: Exception) {
-            Toast.makeText(context, "No se pudo abrir Telegram", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, "Could not open Telegram", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -160,7 +160,7 @@ object ClickToChatHelper {
         try {
             context.startActivity(intent)
         } catch (e: Exception) {
-            Toast.makeText(context, "No se pudo abrir el marcador", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, "Could not open dialer", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -172,7 +172,7 @@ object ClickToChatHelper {
         try {
             context.startActivity(intent)
         } catch (e: Exception) {
-            Toast.makeText(context, "No se pudo abrir la app de mensajes", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, "Could not open messaging app", Toast.LENGTH_SHORT).show()
         }
     }
 }
