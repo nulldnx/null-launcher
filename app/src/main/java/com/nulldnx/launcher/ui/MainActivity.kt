@@ -10,10 +10,13 @@ import android.content.IntentFilter
 import android.content.SharedPreferences
 import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.inputmethod.InputMethodManager
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
@@ -51,11 +54,15 @@ class MainActivity : AppCompatActivity() {
 
     private var allVisibleApps: List<AppInfo> = emptyList()
 
-    // Touch gesture tracking for global swipe UP / DOWN
+    // Touch gesture tracking for global swipe UP / DOWN and stationary long press
     private var touchDownX = 0f
     private var touchDownY = 0f
     private var isSwipeHandled = false
+    private var isLongPressTriggered = false
     private var swipeThreshold = 0f
+    private var touchSlop = 0f
+    private val longPressHandler = Handler(Looper.getMainLooper())
+    private var longPressRunnable: Runnable? = null
 
     companion object {
         private const val PREFS_NAME = "null_launcher_prefs"
@@ -91,6 +98,7 @@ class MainActivity : AppCompatActivity() {
         setContentView(binding.root)
 
         swipeThreshold = 40f * resources.displayMetrics.density
+        touchSlop = ViewConfiguration.get(this).scaledTouchSlop.toFloat()
 
         appRepository = AppRepository(this)
         contactRepository = ContactRepository(this)
@@ -120,6 +128,8 @@ class MainActivity : AppCompatActivity() {
 
     override fun onPause() {
         super.onPause()
+        longPressRunnable?.let { longPressHandler.removeCallbacks(it) }
+        longPressRunnable = null
         hideKeyboard()
         clearSearch()
     }
@@ -128,6 +138,7 @@ class MainActivity : AppCompatActivity() {
      * Global gesture handling:
      * - De abajo para arriba (Swipe UP): Abre el teclado y enfoca el buscador.
      * - De arriba para abajo (Swipe DOWN): Oculta el teclado y quita el foco.
+     * - Long press estacionario (sin movimiento): Bloquea y apaga la pantalla.
      */
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         when (ev.actionMasked) {
@@ -135,15 +146,35 @@ class MainActivity : AppCompatActivity() {
                 touchDownX = ev.rawX
                 touchDownY = ev.rawY
                 isSwipeHandled = false
+                isLongPressTriggered = false
+
+                // Schedule long-press screen lock only if on clean home (no active search query or results)
+                if (binding.etSearch.text.isNullOrEmpty() && binding.rvSearchResults.visibility != View.VISIBLE) {
+                    longPressRunnable?.let { longPressHandler.removeCallbacks(it) }
+                    val runnable = Runnable {
+                        if (!isSwipeHandled && !binding.etSearch.hasFocus()) {
+                            isLongPressTriggered = true
+                            PowerActionHelper.lockScreen(this)
+                        }
+                    }
+                    longPressRunnable = runnable
+                    longPressHandler.postDelayed(runnable, 600L)
+                }
             }
             MotionEvent.ACTION_MOVE -> {
-                if (!isSwipeHandled) {
-                    val deltaX = ev.rawX - touchDownX
-                    val deltaY = ev.rawY - touchDownY
-                    val absX = abs(deltaX)
-                    val absY = abs(deltaY)
+                val deltaX = ev.rawX - touchDownX
+                val deltaY = ev.rawY - touchDownY
+                val absX = abs(deltaX)
+                val absY = abs(deltaY)
 
-                    // Vertical gesture threshold
+                // If finger moves beyond touchSlop, IMMEDIATELY cancel long-press timer!
+                if (absX > touchSlop || absY > touchSlop) {
+                    longPressRunnable?.let { longPressHandler.removeCallbacks(it) }
+                    longPressRunnable = null
+                }
+
+                if (!isSwipeHandled && !isLongPressTriggered) {
+                    // Vertical gesture threshold for swipe UP / DOWN
                     if (absY > swipeThreshold && absY > absX * 1.3f) {
                         if (deltaY < 0) {
                             // De abajo hacia arriba (Swipe UP) -> Mostrar teclado
@@ -161,8 +192,10 @@ class MainActivity : AppCompatActivity() {
                 }
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                if (isSwipeHandled) {
-                    // Consume the up event so it does not trigger an accidental tap
+                longPressRunnable?.let { longPressHandler.removeCallbacks(it) }
+                longPressRunnable = null
+
+                if (isLongPressTriggered || isSwipeHandled) {
                     return true
                 }
             }
@@ -253,11 +286,6 @@ class MainActivity : AppCompatActivity() {
             } else {
                 openKeyboardAndFocusSearch()
             }
-        }
-
-        binding.viewDismiss.setOnLongClickListener {
-            PowerActionHelper.lockScreen(this)
-            true
         }
 
         binding.btnClear.setOnClickListener {
