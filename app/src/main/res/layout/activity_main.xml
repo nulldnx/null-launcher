@@ -5,7 +5,9 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="?attr/launcherBgColor"
-    android:fitsSystemWindows="false">
+    android:fitsSystemWindows="false"
+    android:focusable="true"
+    android:focusableInTouchMode="true">
 
     <!-- Clean Empty Home Area (Tap to open/close keyboard, swipe up/down) -->
     <View

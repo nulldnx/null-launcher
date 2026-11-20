@@ -61,6 +61,8 @@ class MainActivity : AppCompatActivity() {
     private var isLongPressTriggered = false
     private var swipeThreshold = 0f
     private var touchSlop = 0f
+    private var longPressSlop = 0f
+    private var longPressTimeout = 450L
     private val longPressHandler = Handler(Looper.getMainLooper())
     private var longPressRunnable: Runnable? = null
 
@@ -99,6 +101,10 @@ class MainActivity : AppCompatActivity() {
 
         swipeThreshold = 40f * resources.displayMetrics.density
         touchSlop = ViewConfiguration.get(this).scaledTouchSlop.toFloat()
+        // Budget touchscreens (like J2 Core) experience minor capacitive jitter of 10-15px.
+        // Set slop to tolerate micro-jitter (~28dp) so long-press isn't falsely cancelled by noise.
+        longPressSlop = maxOf(touchSlop * 2.5f, 28f * resources.displayMetrics.density)
+        longPressTimeout = ViewConfiguration.getLongPressTimeout().toLong().coerceIn(350L, 500L)
 
         appRepository = AppRepository(this)
         contactRepository = ContactRepository(this)
@@ -123,6 +129,9 @@ class MainActivity : AppCompatActivity() {
         val query = binding.etSearch.text.toString()
         if (query.isNotBlank()) {
             performSearch(query)
+        } else {
+            binding.etSearch.clearFocus()
+            binding.rootLayout.requestFocus()
         }
     }
 
@@ -152,13 +161,15 @@ class MainActivity : AppCompatActivity() {
                 if (binding.etSearch.text.isNullOrEmpty() && binding.rvSearchResults.visibility != View.VISIBLE) {
                     longPressRunnable?.let { longPressHandler.removeCallbacks(it) }
                     val runnable = Runnable {
-                        if (!isSwipeHandled && !binding.etSearch.hasFocus()) {
+                        if (!isSwipeHandled) {
                             isLongPressTriggered = true
+                            hideKeyboard()
+                            binding.etSearch.clearFocus()
                             PowerActionHelper.lockScreen(this)
                         }
                     }
                     longPressRunnable = runnable
-                    longPressHandler.postDelayed(runnable, 600L)
+                    longPressHandler.postDelayed(runnable, longPressTimeout)
                 }
             }
             MotionEvent.ACTION_MOVE -> {
@@ -167,8 +178,8 @@ class MainActivity : AppCompatActivity() {
                 val absX = abs(deltaX)
                 val absY = abs(deltaY)
 
-                // If finger moves beyond touchSlop, IMMEDIATELY cancel long-press timer!
-                if (absX > touchSlop || absY > touchSlop) {
+                // Only cancel long-press if movement exceeds the jitter-tolerant slop threshold!
+                if (absX > longPressSlop || absY > longPressSlop) {
                     longPressRunnable?.let { longPressHandler.removeCallbacks(it) }
                     longPressRunnable = null
                 }
@@ -195,7 +206,10 @@ class MainActivity : AppCompatActivity() {
                 longPressRunnable?.let { longPressHandler.removeCallbacks(it) }
                 longPressRunnable = null
 
-                if (isLongPressTriggered || isSwipeHandled) {
+                if (isLongPressTriggered) {
+                    return true
+                }
+                if (isSwipeHandled) {
                     return true
                 }
             }
@@ -285,6 +299,20 @@ class MainActivity : AppCompatActivity() {
                 binding.etSearch.clearFocus()
             } else {
                 openKeyboardAndFocusSearch()
+            }
+        }
+
+        binding.viewDismiss.setOnLongClickListener {
+            if (binding.etSearch.text.isNullOrEmpty() && binding.rvSearchResults.visibility != View.VISIBLE) {
+                longPressRunnable?.let { longPressHandler.removeCallbacks(it) }
+                longPressRunnable = null
+                isLongPressTriggered = true
+                hideKeyboard()
+                binding.etSearch.clearFocus()
+                PowerActionHelper.lockScreen(this)
+                true
+            } else {
+                false
             }
         }
 
