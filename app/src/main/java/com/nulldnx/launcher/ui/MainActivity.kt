@@ -62,7 +62,7 @@ class MainActivity : AppCompatActivity() {
     private var swipeThreshold = 0f
     private var touchSlop = 0f
     private var longPressSlop = 0f
-    private var longPressTimeout = 450L
+    private var longPressTimeout = 600L
     private val longPressHandler = Handler(Looper.getMainLooper())
     private var longPressRunnable: Runnable? = null
 
@@ -101,10 +101,10 @@ class MainActivity : AppCompatActivity() {
 
         swipeThreshold = 40f * resources.displayMetrics.density
         touchSlop = ViewConfiguration.get(this).scaledTouchSlop.toFloat()
-        // Budget touchscreens (like J2 Core) experience minor capacitive jitter of 10-15px.
-        // Set slop to tolerate micro-jitter (~28dp) so long-press isn't falsely cancelled by noise.
-        longPressSlop = maxOf(touchSlop * 2.5f, 28f * resources.displayMetrics.density)
-        longPressTimeout = ViewConfiguration.getLongPressTimeout().toLong().coerceIn(350L, 500L)
+        // Budget touchscreens (like J2 Core) experience minor capacitive jitter of 8-12px.
+        // Set slop to 16dp to tolerate resting thumb noise while cancelling quickly on real swipes.
+        longPressSlop = maxOf(touchSlop * 1.5f, 16f * resources.displayMetrics.density)
+        longPressTimeout = 600L
 
         appRepository = AppRepository(this)
         contactRepository = ContactRepository(this)
@@ -161,7 +161,7 @@ class MainActivity : AppCompatActivity() {
                 if (binding.etSearch.text.isNullOrEmpty() && binding.rvSearchResults.visibility != View.VISIBLE) {
                     longPressRunnable?.let { longPressHandler.removeCallbacks(it) }
                     val runnable = Runnable {
-                        if (!isSwipeHandled) {
+                        if (!isSwipeHandled && !isLongPressTriggered) {
                             isLongPressTriggered = true
                             hideKeyboard()
                             binding.etSearch.clearFocus()
@@ -186,7 +186,11 @@ class MainActivity : AppCompatActivity() {
 
                 if (!isSwipeHandled && !isLongPressTriggered) {
                     // Vertical gesture threshold for swipe UP / DOWN
-                    if (absY > swipeThreshold && absY > absX * 1.3f) {
+                    if (absY > swipeThreshold && absY > absX * 1.2f) {
+                        // Immediately cancel long-press when a swipe begins
+                        longPressRunnable?.let { longPressHandler.removeCallbacks(it) }
+                        longPressRunnable = null
+
                         if (deltaY < 0) {
                             // De abajo hacia arriba (Swipe UP) -> Mostrar teclado
                             openKeyboardAndFocusSearch()
@@ -299,20 +303,6 @@ class MainActivity : AppCompatActivity() {
                 binding.etSearch.clearFocus()
             } else {
                 openKeyboardAndFocusSearch()
-            }
-        }
-
-        binding.viewDismiss.setOnLongClickListener {
-            if (binding.etSearch.text.isNullOrEmpty() && binding.rvSearchResults.visibility != View.VISIBLE) {
-                longPressRunnable?.let { longPressHandler.removeCallbacks(it) }
-                longPressRunnable = null
-                isLongPressTriggered = true
-                hideKeyboard()
-                binding.etSearch.clearFocus()
-                PowerActionHelper.lockScreen(this)
-                true
-            } else {
-                false
             }
         }
 
