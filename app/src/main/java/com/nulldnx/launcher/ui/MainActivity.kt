@@ -327,11 +327,11 @@ class MainActivity : AppCompatActivity() {
                 PowerActionHelper.openPowerMenu(this)
                 true
             } else {
-                val firstApp = searchAdapter.currentList.filterIsInstance<SearchResult.AppItem>().firstOrNull()
-                if (firstApp != null) {
+                val bestApp = searchAdapter.currentList.filterIsInstance<SearchResult.AppItem>().lastOrNull()
+                if (bestApp != null) {
                     hideKeyboard()
                     clearSearch()
-                    appRepository.launchApp(this, firstApp.app)
+                    appRepository.launchApp(this, bestApp.app)
                     true
                 } else {
                     false
@@ -465,12 +465,9 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        // 5. Apps (One above another, positioned closest to the bottom search input)
+        // 5. Apps (Ranked by relevance: prefix match -> word prefix -> substring if len >= 2; #1 sits closest to bottom input)
         val hiddenPackages = appRepository.getHiddenPackages()
-        val matchingApps = allVisibleApps.filter {
-            !it.isHidden && !hiddenPackages.contains(it.packageName) &&
-            it.label.contains(trimmed, ignoreCase = true)
-        }.take(5)
+        val matchingApps = rankAndFilterApps(trimmed, hiddenPackages)
 
         // Add apps in reverse order so the #1 best match sits directly above the search input pill
         for (app in matchingApps.reversed()) {
@@ -478,6 +475,35 @@ class MainActivity : AppCompatActivity() {
         }
 
         searchAdapter.submitList(results)
+    }
+
+    /**
+     * Ranks visible apps matching [query]:
+     * 0 = app label starts with query
+     * 1 = a word inside app label starts with query
+     * 2 = app label contains query anywhere (only when query.length >= 2)
+     */
+    private fun rankAndFilterApps(query: String, hiddenPackages: Set<String>): List<AppInfo> {
+        val wordDelimiters = charArrayOf(' ', '-', '_', '.', '+')
+        return allVisibleApps
+            .asSequence()
+            .filter { !it.isHidden && !hiddenPackages.contains(it.packageName) }
+            .mapNotNull { app ->
+                val label = app.label
+                val score = when {
+                    label.startsWith(query, ignoreCase = true) -> 0
+                    label.split(*wordDelimiters).any { word ->
+                        word.isNotEmpty() && word.startsWith(query, ignoreCase = true)
+                    } -> 1
+                    query.length >= 2 && label.contains(query, ignoreCase = true) -> 2
+                    else -> null
+                }
+                score?.let { app to it }
+            }
+            .sortedWith(compareBy({ it.second }, { it.first.label.lowercase() }))
+            .map { it.first }
+            .take(5)
+            .toList()
     }
 
     private var hasAskedContactsPermission = false
