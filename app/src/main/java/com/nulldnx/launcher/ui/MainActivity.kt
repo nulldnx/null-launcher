@@ -23,6 +23,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.nulldnx.launcher.R
@@ -109,6 +111,7 @@ class MainActivity : AppCompatActivity() {
         appRepository = AppRepository(this)
         contactRepository = ContactRepository(this)
 
+        setupInsets()
         setupRecyclerView()
         setupListeners()
         loadApps()
@@ -373,6 +376,32 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun setupInsets() {
+        ViewCompat.setOnApplyWindowInsetsListener(binding.rootLayout) { view, insets ->
+            val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
+            val bottomInset = maxOf(systemBars.bottom, ime.bottom)
+            view.setPadding(systemBars.left, systemBars.top, systemBars.right, bottomInset)
+            if (ime.bottom > 0 && searchAdapter.itemCount > 0) {
+                binding.rvSearchResults.post {
+                    val last = searchAdapter.itemCount - 1
+                    if (last >= 0) binding.rvSearchResults.scrollToPosition(last)
+                }
+            }
+            insets
+        }
+    }
+
+    private fun submitSearchResults(results: List<SearchResult>) {
+        searchAdapter.submitList(results)
+        if (results.isNotEmpty()) {
+            binding.rvSearchResults.post {
+                val last = results.lastIndex
+                if (last >= 0) binding.rvSearchResults.scrollToPosition(last)
+            }
+        }
+    }
+
     /**
      * Bottom-to-Top Results Stacking:
      * In a RecyclerView with stackFromEnd = true:
@@ -451,10 +480,10 @@ class MainActivity : AppCompatActivity() {
             )
         }
 
-        // 4. Contacts (One above another, located above the apps)
-        if (trimmed.length >= 2 && !trimmed.all { it.isDigit() }) {
+        // 4. Contacts (One above another, located above the apps; only from 3+ chars, max 2)
+        if (trimmed.length >= 3 && !trimmed.all { it.isDigit() }) {
             if (contactRepository.hasPermission()) {
-                val contacts = contactRepository.searchContacts(trimmed, limit = 5)
+                val contacts = contactRepository.searchContacts(trimmed, limit = 2)
                 // Add in reverse so the best match is closer to the apps/thumb
                 for (c in contacts.reversed()) {
                     results.add(SearchResult.ContactItem(c))
@@ -474,7 +503,7 @@ class MainActivity : AppCompatActivity() {
             results.add(SearchResult.AppItem(app))
         }
 
-        searchAdapter.submitList(results)
+        submitSearchResults(results)
     }
 
     /**
@@ -502,7 +531,7 @@ class MainActivity : AppCompatActivity() {
             }
             .sortedWith(compareBy({ it.second }, { it.first.label.lowercase() }))
             .map { it.first }
-            .take(5)
+            .take(3)
             .toList()
     }
 
